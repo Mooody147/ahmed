@@ -971,7 +971,7 @@ let _pool=null,_poolKey='';
 function lookPool(){const key=st.items.map(i=>i.id+i.status+(i.colors||[]).join()+i.cat).join(',');if(_pool&&key===_poolKey)return _pool;_poolKey=key;
  const T=avail('top'),B=avail('bottom'),O=[null,...avail('outer')],S=avail('shoes'),out=[];
  for(const t of T)for(const b of B)for(const j of O){const o={outer:j,top:t,bottom:b,shoes:null,acc:null};const base=appraise(o);if(base.gate)continue;
-  const r=bestShoes(o,S,{});if(!r)continue;o.shoes=r.shoe;
+  const r=bestShoes(o,S,{})||{shoe:null,A:base,alt:[]};o.shoes=r.shoe;
   out.push({o,A:r.A,q:r.A.q,alt:r.alt,id:idOf(o),sig:sigOf(o),occ:occOf(o)})}
  out.sort((a,b)=>b.q-a.q);
  // near-duplicates: same colour family and type in every slot → keep the best, count the rest
@@ -987,11 +987,15 @@ function curate(pool,{n=24,minQ=80,cap={top:2,bottom:4,outer:3,shoes:6},filter=(
 
 /* complete an outfit around the pieces the user fixed: never touches locked slots */
 function completeAround(locked,{occ,wx,n=6,exclude=new Set()}={}){const opts=k=>{if(k in locked)return[locked[k]];const c=avail(k);return k==='outer'||k==='acc'?[null,...c]:k==='shoes'?(c.length?c:[null]):c.length?c:[null]};
- const L={outer:opts('outer'),top:opts('top'),bottom:opts('bottom'),shoes:opts('shoes'),acc:opts('acc')};const res=[];
- for(const a of L.outer)for(const t of L.top)for(const b of L.bottom){const o0={outer:a,top:t,bottom:b,shoes:null,acc:null};const pre=appraise(o0,{occ,wx});if(pre.gate&&!(Object.keys(locked).length))continue;
-  for(const s of L.shoes){const o1={...o0,shoes:s};let bestAcc=null,bestA=null;
-   for(const ac of L.acc){const A=appraise({...o1,acc:ac},{occ,wx});if(!bestA||A.qc>bestA.qc){bestA=A;bestAcc=ac}}
-   const o={...o1,acc:bestAcc};if(exclude.has(idOf(o)))continue;res.push({o,A:bestA,q:bestA.qc-(bestA.gate?40:0),id:idOf(o),sig:sigOf(o)})}}
+ const L={outer:opts('outer'),top:opts('top'),bottom:opts('bottom'),shoes:opts('shoes'),acc:opts('acc')};const hasLock=Object.keys(locked).length>0;
+ // stage 1: clothing only; keep a shortlist of the strongest bases
+ let base=[];for(const a of L.outer)for(const t of L.top)for(const b of L.bottom){const o={outer:a,top:t,bottom:b,shoes:null,acc:null};const A=appraise(o,{occ,wx});if(A.gate&&!hasLock)continue;base.push({o,s:A.qc-(A.gate?40:0)})}
+ base.sort((x,y)=>y.s-x.s);base=base.slice(0,40);
+ // stage 2: the best shoes for each shortlisted base, then stage 3: an accessory for the leaders
+ let mid=[];for(const{o}of base)for(const sh of L.shoes){const o1={...o,shoes:sh},A=appraise(o1,{occ,wx});mid.push({o:o1,A,s:A.qc-(A.gate?40:0)})}
+ mid.sort((x,y)=>y.s-x.s);mid=mid.slice(0,24);const res=[];
+ for(const m of mid){let best=m;if(L.acc.length>1)for(const ac of L.acc){if(!ac)continue;const o2={...m.o,acc:ac},A=appraise(o2,{occ,wx}),s2=A.qc-(A.gate?40:0);if(s2>best.s)best={o:o2,A,s:s2}}
+  if(exclude.has(idOf(best.o)))continue;res.push({o:best.o,A:best.A,q:best.s,id:idOf(best.o),sig:sigOf(best.o)})}
  res.sort((a,b)=>b.q-a.q);const out=[],sig=new Set();for(const r of res){if(sig.has(r.sig))continue;sig.add(r.sig);out.push(r);if(out.length>=n)break}return out}
 
 /* what goes with one piece: the strongest partners per category */
@@ -1212,7 +1216,7 @@ function curated(){const pool=lookPool(),T=TIERS[S.flt.tier],filter=fltFn();
 function newLooks(featured){if(!S.newIds.length)return[];const ids=new Set(S.newIds.filter(id=>byId(id)?.status==='ok')),sig=new Set(featured.map(x=>x.sig)),fid=new Set(featured.map(x=>x.id));
  return curate(lookPool(),{n:8,minQ:76,filter:x=>its_(x.o).some(i=>ids.has(i.id))&&!sig.has(x.sig)&&!fid.has(x.id),cap:{top:2,bottom:3,outer:3,shoes:4}})}
 function labelOf(o){const its=its_(o).filter(i=>i.cat!=='acc');return its.slice(0,3).map(i=>cname(prim(i))).filter((v,i,a)=>a.indexOf(v)===i).join(' · ')}
-const sidOf=o=>idOf(o).replace(/\|/g,'-')+(o.acc?'-'+o.acc.id:'');
+const sidOf=o=>'look_'+KEYS.map(k=>o[k]?.id||'0').join('_');
 function lookNode(x,isl){const o=x.o,sv=S.saved.find(s=>s.id===(x.sid||sidOf(o)));
  const el=h('div',{class:'node look',data:{id:x.id},tabindex:'0','aria-label':`${x.q} quality, ${STORY[x.A.c.hm]}: ${its_(o).map(i=>i.name).join(', ')}`,style:animVars(hashS(x.id))},
   h('div',{class:'art'},figureBox(o),h('i',{class:'sheen'})),sv?h('span',{class:'fav'},sv.fav?'♥':'♡'):null,x.similar?.length?h('span',{class:'dup',title:x.similar.length+' near-identical combinations hidden'},'+'+x.similar.length+' similar'):null,
