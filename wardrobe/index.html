@@ -245,6 +245,20 @@ select.sel{appearance:none;background:var(--s2) url("data:image/svg+xml,%3Csvg x
 .stage .views button[aria-pressed=true]{background:rgba(255,255,255,.12);color:#fff}
 .stage .sugtag{position:absolute;left:14px;top:62px;max-width:46%;text-align:left;line-height:1.35;font-size:11px;color:#c9c2b4;opacity:.85;z-index:3;pointer-events:none}
 .figbox .fl.sug{opacity:.8}
+.wday{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 6px;border-bottom:1px solid rgba(255,255,255,.06)}
+.wday.today{background:rgba(255,255,255,.035);border-radius:12px}.wday.locked .wmini{outline:1px solid rgba(214,190,140,.5);outline-offset:2px}
+.wmini{position:relative;height:96px;border-radius:10px;background:radial-gradient(closest-side,rgba(255,255,255,.06),transparent);overflow:hidden}.wmini .figbox{animation:none;filter:none}
+.winfo b{display:block;font-size:14px}.winfo small{display:block;color:#9a98a2;font-size:12px;line-height:1.35}.winfo .wnames{margin-top:4px;color:#c9c6cf;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.winfo .warn{color:#e6a46a}.wchips{display:flex;gap:4px;margin-top:5px;flex-wrap:wrap}.wchip{font:inherit;font-size:11px;color:#d9d6de;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);border-radius:999px;padding:3px 9px;cursor:pointer;min-height:26px}
+.wq{display:flex;gap:6px;align-items:center;margin-top:5px;font-size:12px;color:#d6c9a8}.wq .tag{font-size:10.5px;padding:2px 7px}.wtools{display:flex;flex-direction:column;gap:2px}
+.whead{display:grid;gap:10px;padding:6px 4px 12px}.whead b{display:block;font-size:15px}.whead small{color:#9a98a2;font-size:12px;line-height:1.4;display:block}.whead .row{display:flex;gap:6px;flex-wrap:wrap}
+.ibox{padding:14px 6px;border-bottom:1px solid rgba(255,255,255,.06);display:grid;gap:8px}.ibox h4{margin:0;font-size:14px;font-weight:600}.ibox>small{color:#9a98a2;font-size:12px;line-height:1.45}
+.kpis{grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}.kpis b{display:block;font:500 26px/1.1 inherit;color:#efe9dc}.kpis small{color:#9a98a2;font-size:11px}
+.ibar{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;align-items:center}.ibar img{width:34px;height:34px;object-fit:contain;border-radius:8px;background:rgba(255,255,255,.04)}
+.ib .il{display:flex;justify-content:space-between;gap:6px;font-size:12px;color:#d9d6de}.ib .il span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ib i{display:block;height:5px;border-radius:3px;background:linear-gradient(90deg,#b99b62,#e3cf9f);margin-top:4px}
+.buy{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0}.buy img{width:38px;height:38px;object-fit:contain;border-radius:8px;background:rgba(255,255,255,.04)}.buy b{font-size:13px;display:block}.buy small{color:#9a98a2;font-size:11.5px}.buy .bn{font:500 20px/1 inherit;color:#e3cf9f}
+.prog{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;margin:6px 0}.prog i{display:block;height:100%;width:0;background:#d6be8c;transition:width .2s}
+.pal{display:flex;flex-wrap:wrap;gap:6px}.sw{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#d9d6de;background:rgba(255,255,255,.05);border-radius:999px;padding:4px 10px 4px 4px}.sw i{width:18px;height:18px;border-radius:50%;border:1px solid rgba(255,255,255,.15)}
 </style></head><body>
 <div class="app">
  <header class="top">
@@ -257,7 +271,7 @@ select.sel{appearance:none;background:var(--s2) url("data:image/svg+xml,%3Csvg x
  <aside class="panel rail" id="rail" aria-label="Collection">
   <div class="phead"><h2>Collection</h2></div>
   <div class="tabs" role="tablist" id="ctabs">
-   <button role="tab" data-t="pieces" aria-selected="true">Pieces</button><button role="tab" data-t="saved" aria-selected="false">Saved</button><button role="tab" data-t="journal" aria-selected="false">Worn</button>
+   <button role="tab" data-t="pieces" aria-selected="true">Pieces</button><button role="tab" data-t="saved" aria-selected="false">Saved</button><button role="tab" data-t="week" aria-selected="false">Week</button><button role="tab" data-t="journal" aria-selected="false">Worn</button><button role="tab" data-t="insights" aria-selected="false">Insights</button>
   </div>
   <div class="rbody" id="rbody"></div>
  </aside>
@@ -1343,7 +1357,7 @@ const hashS=s=>[...s].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7);
 /* ---------- studio state ---------- */
 const S={craft:{outer:null,top:null,bottom:null,shoes:null,acc:null},saved:[],pos:{},flt:{occ:'all',col:'all',cat:'all',story:'all',tier:0,piece:null},newIds:[],undo:[],cmp:new Set(),title:'Today’s look'};
 const LS2='atelier-studio.v1';
-const save2=()=>{try{localStorage.setItem(LS2,JSON.stringify({craft:S.craft,saved:S.saved,pos:S.pos,newIds:S.newIds,day:todayKey(),occ:st.occ,wx:st.wx}))}catch{}};
+const save2=()=>{try{localStorage.setItem(LS2,JSON.stringify({craft:S.craft,saved:S.saved,week:S.week,pos:S.pos,newIds:S.newIds,day:todayKey(),occ:st.occ,wx:st.wx}))}catch{}};
 const load2=()=>{try{return JSON.parse(localStorage.getItem(LS2)||'null')}catch{return null}};
 const craftO=()=>Object.fromEntries(KEYS.map(k=>[k,S.craft[k]?.id?byId(S.craft[k].id):null]));
 const locked=()=>{const L={};for(const k of KEYS){const c=S.craft[k];if(c&&c.by==='you'){const it=c.id?byId(c.id):null;if(c.id&&!it)continue;L[k]=it}}return L};
@@ -1587,6 +1601,8 @@ function renderRail(t){if(t)railTab=t;document.querySelectorAll('#ctabs button')
     h('div',{class:'tools'},star,ok?h('button',{class:'ibtn',type:'button','aria-label':'Edit in studio',title:'Edit in studio',onclick:()=>putLook(o,s.name)},svgI(IC.edit)):null,cb,
      h('button',{class:'ibtn',type:'button','aria-label':'Delete',title:'Delete',onclick:()=>{S.saved=S.saved.filter(x=>x!==s);S.cmp.delete(s.id);persistSaved(s,true);buildCanvas();toast('Look deleted.',['Undo',()=>{S.saved.push(s);persistSaved(s);buildCanvas()}])}},svgI(IC.trash))))}),
    h('div',{class:'cmpbar'},h('button',{class:'btn primary sm',type:'button',disabled:S.cmp.size<2,onclick:openCompare,style:{width:'100%'}},S.cmp.size<2?'Tick two or more looks to compare':'Compare '+S.cmp.size+' looks')))}
+ else if(railTab==='week')renderWeek(B);
+ else if(railTab==='insights')renderInsights(B);
  else{const L=[...st.history].sort((a,b)=>b.date.localeCompare(a.date));if(!L.length){B.replaceChildren(h('div',{class:'empty'},'Nothing logged yet. Tap “I wore this” in the studio after you get dressed.'));return}
   B.replaceChildren(...L.map(e=>{const its=e.items.map(byId).filter(Boolean),o={};for(const it of its)o[it.cat]=it;const d=new Date(e.date+'T12:00');
    return h('div',{class:'lrow'},o.top||o.bottom?miniFig(o):h('div',{class:'mini'}),h('div',{style:{minWidth:0}},h('b',{},d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})),h('small',{},(e.names||its.map(i=>i.name)).join(' · '))),
@@ -1708,7 +1724,7 @@ function todayPick(){rnd=seeded(hashS(todayKey())>>>1||1);const r=completeAround
  for(const k of KEYS)S.craft[k]=pick.o[k]?{id:pick.o[k].id,by:'ai'}:null;S.title='Today’s look'}
 (async()=>{const dt=new Date();$('#date').textContent=dt.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});$('#sdate').textContent=dt.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
  const c=local.load();if(c){st.over=c.over||{};st.added=c.added||[];st.history=c.history||[];st.occ=c.occ||st.occ}
- const c2=load2();if(c2){S.saved=c2.saved||[];S.pos=c2.pos||{};S.newIds=c2.newIds||[];if(c2.occ)st.occ=c2.occ;if(c2.wx)st.wx=c2.wx;if(c2.day===todayKey()&&c2.craft)S.craft=c2.craft}
+ const c2=load2();if(c2){S.saved=c2.saved||[];S.week=c2.week||null;S.pos=c2.pos||{};S.newIds=c2.newIds||[];if(c2.occ)st.occ=c2.occ;if(c2.wx)st.wx=c2.wx;if(c2.day===todayKey()&&c2.craft)S.craft=c2.craft}
  try{st.base=await (await fetch('items.json')).json()}catch{$('#boot').innerHTML='<b>Could not open the wardrobe.</b>';return}
  st.base=st.base.map(({cut,anchor,...b})=>b);merge();
  if(!c2||c2.day!==todayKey()||!c2.craft)todayPick();
@@ -1719,6 +1735,7 @@ function todayPick(){rnd=seeded(hashS(todayKey())>>>1||1);const r=completeAround
  cl.use('assets').then(a=>{assets=a}).catch(()=>{});
  try{db=await cl.use('db')}catch{db=null}if(!db)return;
  try{const[its,hs,lk]=await Promise.all([db.collection('items').get(),db.collection('history').get(),db.collection('looks').get().catch(()=>({docs:[]}))]);
+  db.doc('plan/week').get().then(d=>{const w=d&&d.exists!==false&&d.data&&d.data();if(w&&w.days&&(!S.week||(w.at||0)>(S.week.at||0))){S.week=w;if(railTab==='week')renderRail()}}).catch(()=>{});
   const over={},added=[];for(const d of its.docs){const v=d.data();if(v.added){delete v.added;delete v.src;delete v.cut;delete v.asset;added.push({...v,id:d.id})}else over[d.id]=v}
   if(its.docs.length||!its.metadata?.fromCache){
    for(const[id,v]of Object.entries(st.over))if(!over[id]&&Object.keys(v).length){over[id]=v;db.doc('items/'+id).set(v).catch(()=>{})}
@@ -1728,5 +1745,99 @@ function todayPick(){rnd=seeded(hashS(todayKey())>>>1||1);const r=completeAround
   const rl=lk.docs.map(d=>d.data()).filter(s=>s&&s.id&&s.o);if(rl.length){const m=new Map(S.saved.map(s=>[s.id,s]));for(const s of rl)m.set(s.id,s);S.saved=[...m.values()]}else for(const s of S.saved)db.doc('looks/'+s.id).set(s).catch(()=>{});
   local.save();save2();refreshAll()}
  catch{toast('Online saving is unreachable right now; using this device’s copy.')}})();
+
+/* ================= week planner + wardrobe insights ================= */
+const OCCK=Object.keys(OCC),WXK=Object.keys(WX);
+const dkey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+function weekDates(){const out=[],d=new Date();d.setHours(12,0,0,0);for(let i=0;i<7;i++){out.push(dkey(d));d.setDate(d.getDate()+1)}return out}
+const dayO=d=>{const o={};for(const k of KEYS)o[k]=d.ids&&d.ids[k]?byId(d.ids[k]):null;return o};
+const dayBlocked=d=>KEYS.some(k=>d.ids&&d.ids[k]&&(!byId(d.ids[k])||byId(d.ids[k]).status!=='ok'));
+function persistWeek(){save2();if(db&&S.week)db.doc('plan/week').set(S.week).catch(()=>{})}
+/* plan 7 days: best looks for each day's occasion and weather, no top twice, trousers rarely, nothing worn in the last 3 days,
+   never the same piece two days running, a different colour story from the day before; locked days are kept */
+function planWeek(only){const dates=weekDates(),old=new Map(((S.week&&S.week.days)||[]).map(d=>[d.date,d]));
+ const days=dates.map(date=>{const o=old.get(date);return o?{...o}:{date,occ:st.occ,wx:st.wx,ids:null,lock:false}});
+ const since=dkey(new Date(Date.now()-3*864e5)),recent=new Set(st.history.filter(e=>e.date>=since).flatMap(e=>e.items||[]));
+ const used={},bump=d=>{if(d.ids)for(const k of['top','bottom','outer'])if(d.ids[k])used[d.ids[k]]=(used[d.ids[k]]||0)+1};
+ for(const d of days)if((d.lock||(only&&d.date!==only))&&d.ids&&!dayBlocked(d))bump(d);
+ for(let i=0;i<days.length;i++){const d=days[i],prev=days[i-1];
+  if((d.lock||(only&&d.date!==only))&&d.ids&&!dayBlocked(d))continue;
+  const cand=completeAround({},{occ:d.occ,wx:d.wx,n:30});let best=null,bs=-1e9;
+  for(const r of cand){let s=r.q;
+   for(const k of['top','bottom','outer']){const it=r.o[k];if(!it)continue;const u=used[it.id]||0;s-=k==='top'?u*40:k==='bottom'?u*u*9:u*5;
+    if(recent.has(it.id))s-=k==='top'?18:6;if(prev&&prev.ids&&prev.ids[k]===it.id)s-=k==='outer'?3:30;const nx=days[i+1];if(nx&&nx.lock&&nx.ids&&nx.ids[k]===it.id)s-=30}
+   if(prev&&prev.hm===r.A.c.hm)s-=5;if(only&&d.ids&&idOf(r.o)===KEYS.slice(0,4).map(k=>d.ids[k]||'-').join('|'))s-=60;
+   if(s>bs){bs=s;best=r}}
+  if(!best){d.ids=null;continue}
+  d.ids=Object.fromEntries(KEYS.map(k=>[k,best.o[k]?best.o[k].id:null]));d.q=best.A.qc;d.hm=best.A.c.hm;bump(d)}
+ S.week={days,at:Date.now()};persistWeek()}
+function renderWeek(B){const dates=weekDates();if(!S.week||!S.week.days||S.week.days[0]?.date!==dates[0]||S.week.days.length!==7){
+  const keep=new Map(((S.week&&S.week.days)||[]).map(d=>[d.date,d]));S.week={days:dates.map(date=>keep.get(date)||{date,occ:st.occ,wx:st.wx,ids:null,lock:false})};
+  if(S.week.days.some(d=>!d.ids))planWeek()}
+ const today=dkey(new Date()),cyc=(arr,v)=>arr[(arr.indexOf(v)+1)%arr.length];
+ const rows=S.week.days.map(d=>{const o=dayO(d),ok=o.top&&o.bottom,blocked=dayBlocked(d),dt=new Date(d.date+'T12:00');const shoe=ok?(o.shoes||sugShoe(o)):null;
+  const chip=(label,title,fn)=>h('button',{class:'wchip',type:'button',title,onclick:fn},label);
+  return h('div',{class:'wday'+(d.date===today?' today':'')+(d.lock?' locked':'')},
+   h('div',{class:'wmini'},ok?figureBox({...o,shoes:shoe}):null),
+   h('div',{class:'winfo'},h('b',{},d.date===today?'Today':dt.toLocaleDateString('en-GB',{weekday:'long'})),h('small',{},dt.toLocaleDateString('en-GB',{day:'numeric',month:'short'})),
+    h('div',{class:'wchips'},chip(OCC[d.occ][0],'Occasion: tap to change',()=>{d.occ=cyc(OCCK,d.occ);d.lock=false;planWeek(d.date);renderRail()}),chip(WX[d.wx],'Weather: tap to change',()=>{d.wx=cyc(WXK,d.wx);d.lock=false;planWeek(d.date);renderRail()})),
+    ok?h('small',{class:'wnames'},[o.outer,o.top,o.bottom].filter(Boolean).map(i=>i.name).join(' · ')):h('small',{},'No look fits yet'),
+    blocked?h('small',{class:'warn'},'A piece is in the wash or at the ironer'):null,
+    h('div',{class:'wq'},ok?h('span',{},String(Math.round(d.q||appraise(o,{occ:d.occ,wx:d.wx}).qc))):null,ok?h('span',{class:'tag'},STORY[d.hm||appraise(o).c.hm]):null)),
+   h('div',{class:'tools wtools'},
+    h('button',{class:'ibtn',type:'button','aria-label':d.lock?'Unlock this day':'Keep this day',title:d.lock?'Unlock':'Keep this look','aria-pressed':String(!!d.lock),onclick:()=>{d.lock=!d.lock;persistWeek();renderRail()}},svgI(d.lock?IC.lock:IC.unlock)),
+    h('button',{class:'ibtn',type:'button','aria-label':'Another look for this day',title:'Another look',onclick:()=>{d.lock=false;planWeek(d.date);renderRail()}},svgI('<path d="M4 4v6h6"/><path d="M20 20v-6h-6"/><path d="M5 15a7 7 0 0 0 12 3M19 9A7 7 0 0 0 7 6"/>')),
+    ok?h('button',{class:'ibtn',type:'button','aria-label':'Open in studio',title:'Open in studio',onclick:()=>{putLook(o,dt.toLocaleDateString('en-GB',{weekday:'long'})+'’s look');mobileTo('studio')}},svgI(IC.edit)):null))});
+ const blockedN=S.week.days.filter(dayBlocked).length;
+ B.replaceChildren(h('div',{class:'whead'},h('div',{},h('b',{},'Your next 7 days'),h('small',{},'No top twice, trousers rarely, nothing you wore in the last three days, and a different colour story each day. Tap occasion or weather to change a day.')),
+   h('div',{class:'row'},h('button',{class:'btn primary sm',type:'button',onclick:()=>{planWeek();renderRail();toast('New week planned. Days you kept stayed.')}},'Replan week'),blockedN?h('button',{class:'btn sm',type:'button',onclick:()=>{planWeek();renderRail()}},`Fix ${blockedN} day${blockedN>1?'s':''}`):null)),...rows)}
+
+/* ---- insights ---- */
+const BASICS=[
+ {id:'__b_wsn',name:'White leather sneakers',cat:'shoes',sub:'sneakers',colors:['#efefeb'],pattern:'solid',material:'leather',formality:2.4,warmth:2},
+ {id:'__b_brl',name:'Dark brown suede loafers',cat:'shoes',sub:'loafers',colors:['#4a3022'],pattern:'solid',material:'suede',formality:3.4,warmth:2},
+ {id:'__b_blb',name:'Black leather boots',cat:'shoes',sub:'boots',colors:['#1c1c1e'],pattern:'solid',material:'leather',formality:3,warmth:4},
+ {id:'__b_nch',name:'Navy chinos',cat:'bottom',sub:'chinos',colors:['#2b3550'],pattern:'solid',material:'cotton',formality:3,warmth:3,fit:'slim'},
+ {id:'__b_sch',name:'Stone chinos',cat:'bottom',sub:'chinos',colors:['#c9bba2'],pattern:'solid',material:'cotton',formality:3,warmth:3,fit:'slim'},
+ {id:'__b_wox',name:'White oxford shirt',cat:'top',sub:'shirt',colors:['#f1efe9'],pattern:'solid',material:'cotton',formality:3.6,warmth:2,collar:'shirt'},
+ {id:'__b_nkn',name:'Navy merino crewneck',cat:'top',sub:'sweater',colors:['#27304a'],pattern:'knit',material:'wool',formality:3.2,warmth:3},
+ {id:'__b_cco',name:'Camel overcoat',cat:'outer',sub:'coat',colors:['#b48a5a'],pattern:'solid',material:'wool',formality:4,warmth:5}];
+let _buyRes=null,_buyKey='';
+async function bestBuys(onStep){const key=st.items.map(i=>i.id+i.status).join(',');if(_buyRes&&_buyKey===key)return _buyRes;
+ const base=new Set(lookPool().filter(x=>x.A.q>=80).map(x=>x.id)),res=[];
+ for(const [i,b] of BASICS.entries()){onStep&&onStep(i/BASICS.length,b.name);await new Promise(r=>setTimeout(r,30));
+  if(st.items.some(it=>it.cat===b.cat&&it.sub===b.sub&&dE(prim(it),b.colors[0])<10)){res.push({b,n:0,owned:true});continue}
+  const it={...b,status:'ok'};st.items.push(it);let n=0,with_=new Set();try{for(const x of lookPool())if(x.A.q>=80&&KEYS.some(k=>x.o[k]&&x.o[k].id===it.id)&&!base.has(x.id)){n++;for(const k of KEYS)if(x.o[k]&&x.o[k].id!==it.id)with_.add(x.o[k].id)}}finally{st.items.splice(st.items.indexOf(it),1)}
+  res.push({b,n,pairs:with_.size})}
+ lookPool();onStep&&onStep(1,'');res.sort((a,b)=>b.n-a.n);_buyRes=res;_buyKey=key;return res}
+function renderInsights(B){const H=st.history,cnt={},last={};for(const e of H)for(const id of e.items||[]){cnt[id]=(cnt[id]||0)+1;if(!last[id]||e.date>last[id])last[id]=e.date}
+ const clothes=st.items.filter(i=>['outer','top','bottom'].includes(i.cat));const worn=clothes.filter(i=>cnt[i.id]).sort((a,b)=>cnt[b.id]-cnt[a.id]);const never=clothes.filter(i=>!cnt[i.id]);
+ const pool=lookPool(),strong=pool.filter(x=>x.A.q>=80),inStrong={};for(const x of strong)for(const k of KEYS)if(x.o[k])inStrong[x.o[k].id]=(inStrong[x.o[k].id]||0)+1;
+ const maxS=Math.max(1,...Object.values(inStrong));
+ // colour families
+ const fam={};for(const it of clothes){const n=cname(prim(it)).replace(/^(dark|light) /,'');(fam[n]=fam[n]||[]).push(it)}
+ const famRows=Object.entries(fam).sort((a,b)=>b[1].length-a[1].length);
+ const anchors=[['navy','#27304a'],['white','#f1efe9'],['grey','#8a8a8a'],['black','#1c1c1e'],['stone','#c9bba2'],['camel','#b48a5a'],['olive','#5b5a3a'],['brown','#5a3d2b']];
+ const missing=anchors.filter(([n])=>!Object.keys(fam).some(f=>f.includes(n)));
+ const bar=(label,v,max,sub,it)=>h('div',{class:'ibar',title:sub||''},it?h('img',{src:visURL(it),alt:''}):null,h('div',{class:'ib'},h('div',{class:'il'},h('span',{},label),h('b',{},String(v))),h('i',{style:{width:Math.max(4,v/max*100)+'%'}})));
+ const buyBox=h('div',{class:'ibox'});
+ const showBuys=res=>buyBox.replaceChildren(...[h('h4',{},'Your best next buy'),h('small',{},'Each candidate was added to your wardrobe in a test run. The number is how many new 80+ looks it creates.'),
+  ...res.filter(r=>!r.owned).slice(0,6).map(r=>h('div',{class:'buy'},h('img',{src:isGear(r.b)?gearURL(r.b):svgURL(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect x="6" y="6" width="28" height="28" rx="8" fill="${r.b.colors[0]}"/></svg>`),alt:''}),h('div',{},h('b',{},r.b.name),h('small',{},r.n?`${r.n} new strong looks · pairs with ${r.pairs} of your pieces`:'Adds no strong looks')),h('span',{class:'bn'},String(r.n)))),
+  res.some(r=>r.owned)?h('small',{},'Already owned: '+res.filter(r=>r.owned).map(r=>r.b.name).join(', ')):null].filter(Boolean));
+ if(_buyRes&&_buyKey===st.items.map(i=>i.id+i.status).join(','))showBuys(_buyRes);
+ else buyBox.replaceChildren(h('h4',{},'Your best next buy'),h('small',{},'Test eight classic pieces against your wardrobe and see which one unlocks the most strong looks.'),
+  h('button',{class:'btn primary sm',type:'button',onclick:async e=>{const prog=h('div',{class:'prog'},h('i'));const lab=h('small',{},'Starting…');e.target.replaceWith(h('div',{},prog,lab));
+   const res=await bestBuys((f,n)=>{prog.firstChild.style.width=Math.round(f*100)+'%';lab.textContent=n?'Testing '+n.toLowerCase()+'…':'Done'});showBuys(res)}},'Find my best next buy'));
+ B.replaceChildren(...[
+  h('div',{class:'ibox kpis'},h('div',{},h('b',{},String(strong.length)),h('small',{},'strong looks (80+)')),h('div',{},h('b',{},String(clothes.length)),h('small',{},'clothing pieces')),h('div',{},h('b',{},String(H.length)),h('small',{},'days logged'))),
+  buyBox,
+  h('div',{class:'ibox'},h('h4',{},'Your most versatile pieces'),h('small',{},'How many strong looks each piece is part of.'),
+   ...clothes.filter(i=>inStrong[i.id]).sort((a,b)=>inStrong[b.id]-inStrong[a.id]).slice(0,5).map(i=>bar(i.name,inStrong[i.id],maxS,'',i)),
+   (()=>{const idle=clothes.filter(i=>!inStrong[i.id]);return idle.length?h('small',{},'In no strong look: '+idle.map(i=>i.name).join(', ')+'. These are the hardest to style with what you own.'):null})()),
+  h('div',{class:'ibox'},h('h4',{},'What you actually wear'),
+   worn.length?h('div',{},...worn.slice(0,5).map(i=>bar(i.name,cnt[i.id],cnt[worn[0].id],'Last worn '+last[i.id],i))):h('small',{},'Log outfits with “I wore this” and your most and least worn pieces appear here.'),
+   worn.length&&never.length?h('small',{},`Not worn yet (${never.length}): `+never.slice(0,8).map(i=>i.name).join(', ')+(never.length>8?'…':'')):null),
+  h('div',{class:'ibox'},h('h4',{},'Your colour palette'),h('div',{class:'pal'},...famRows.map(([n,L])=>h('span',{class:'sw',title:L.map(i=>i.name).join(', ')},h('i',{style:{background:prim(L[0])}}),`${n} ${L.length}`))),
+   missing.length?h('small',{},'Classic menswear colours you don’t own yet: '+missing.map(m=>m[0]).join(', ')+'. They pair with almost everything.'):h('small',{},'You own all the classic menswear anchor colours.'))].filter(Boolean))}
 </script>
 </body></html>
