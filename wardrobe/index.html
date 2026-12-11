@@ -259,6 +259,16 @@ select.sel{appearance:none;background:var(--s2) url("data:image/svg+xml,%3Csvg x
 .buy{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0}.buy img{width:38px;height:38px;object-fit:contain;border-radius:8px;background:rgba(255,255,255,.04)}.buy b{font-size:13px;display:block}.buy small{color:#9a98a2;font-size:11.5px}.buy .bn{font:500 20px/1 inherit;color:#e3cf9f}
 .prog{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;margin:6px 0}.prog i{display:block;height:100%;width:0;background:#d6be8c;transition:width .2s}
 .pal{display:flex;flex-wrap:wrap;gap:6px}.sw{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#d9d6de;background:rgba(255,255,255,.05);border-radius:999px;padding:4px 10px 4px 4px}.sw i{width:18px;height:18px;border-radius:50%;border:1px solid rgba(255,255,255,.15)}
+.cutsec{display:grid;gap:8px;padding:8px 0;border-top:1px solid rgba(255,255,255,.06)}.cutuse{display:flex;gap:8px;align-items:center;font-size:13px}
+.cutv{display:grid;gap:6px;padding:8px;border-radius:12px;background:rgba(255,255,255,.03)}.cuth{display:flex;justify-content:space-between;align-items:center}
+.cutrow{display:grid;grid-template-columns:auto minmax(110px,1fr);gap:10px;align-items:start}
+.cmpc:has(.cutsec:not([hidden])){grid-column:span 2;max-width:540px}.cutsrc{position:relative;touch-action:none;max-width:100%}.cutsrc canvas{display:block;border-radius:8px}
+.cropbox{position:absolute;border:1.5px solid #e3cf9f;box-shadow:0 0 0 9999px rgba(0,0,0,.45)}.cutsrc{overflow:hidden;border-radius:8px}
+.ch{position:absolute;width:22px;height:22px;border-radius:50%;background:#e3cf9f;border:2px solid #141416;touch-action:none}.ch.nw{left:-11px;top:-11px;cursor:nwse-resize}.ch.ne{right:-11px;top:-11px;cursor:nesw-resize}.ch.sw{left:-11px;bottom:-11px;cursor:nesw-resize}.ch.se{right:-11px;bottom:-11px;cursor:nwse-resize}
+.ch.m{left:50%;top:50%;transform:translate(-50%,-50%);width:28px;height:28px;background:rgba(227,207,159,.35);cursor:move}
+.cutres{position:relative;min-height:160px}.cutfig{position:relative;height:200px;aspect-ratio:240/580;margin:auto;background:radial-gradient(70% 60% at 50% 40%,#232227,#141416 72%);border-radius:10px}.cutfig img{position:absolute}.cutbody{left:0;top:0;width:100%;height:100%;opacity:.9}
+.cutctl{display:grid;gap:6px;font-size:12.5px}.cutctl label{display:flex;gap:8px;align-items:center}.cutctl input[type=range]{flex:1}
+@media(max-width:600px){.cutrow{grid-template-columns:minmax(0,1fr)}}
 </style></head><body>
 <div class="app">
  <header class="top">
@@ -1299,7 +1309,8 @@ function makeFit3D(host){
   for(const sgn of[1,-1]){const m=r=>_ring(r[0],sgn>0?r[1]:240-r[1],r[4],r[2],r[3]);addMesh(tubeGeo(THREE,B3.arm.map(m),24),skA,g);addMesh(tubeGeo(THREE,B3.hand.map(m),20),skA,g);
    const lm=r=>_ring(r[0],sgn>0?r[1]:240-r[1],r[4],r[2],r[3]);addMesh(tubeGeo(THREE,B3.leg.map(lm),24),sk,g);addMesh(tubeGeo(THREE,B3.thigh.map(r=>_ring(r[0],sgn>0?r[1]:240-r[1],r[4],r[2]+1.5,r[3]+1.5)),24),base,g)}
   addMesh(tubeGeo(THREE,B3.shorts.map(r=>_ring(r[0],120,r[3],r[1]+1.2,r[2]+1.2)),36),base,g)}
- async function texSet(it){if(it.px){const f=await frameCanvas('px/'+it.id+'.webp',it.px.box);const b=it.px.back?await frameCanvas('px/'+it.id+'-back.webp',it.px.back):null;const s=it.px.side?await frameCanvas('px/'+it.id+'-side.webp',it.px.side):null;return{f,b,s}}
+ async function texSet(it){if(it.cut){const c=it.cut;return{f:await frameCanvas(cutURL(c),c.box),b:c.back?await frameCanvas(cutURL(c.back),c.back.box):null,s:c.side?await frameCanvas(cutURL(c.side),c.side.box):null}}
+  if(it.px){const f=await frameCanvas('px/'+it.id+'.webp',it.px.box);const b=it.px.back?await frameCanvas('px/'+it.id+'-back.webp',it.px.back):null;const s=it.px.side?await frameCanvas('px/'+it.id+'-side.webp',it.px.side):null;return{f,b,s}}
   return{f:await frameCanvas(artURL(it,false,false),[0,0,240,520]),b:null,s:null}}
  async function garment(it){const k=it.cat,cvs=await texSet(it);if(!cvs.f||!alive)return null;
   const {parts,minY,maxY}=shellRings(cvs.f,k,k);const grp=new THREE.Group();const blank=texFromCanvas(THREE,document.createElement('canvas'));
@@ -1323,6 +1334,80 @@ function makeFit3D(host){
   ren.render(scene,cam)}
  function dispose(){alive=false;cancelAnimationFrame(raf);for(const k of Object.keys(groups))dropGroup(k);if(ren){ren.dispose();ren.forceContextLoss&&ren.forceContextLoss()}if(cv)cv.remove()}
  return{set,dispose,ready}}
+
+/* ================= real cut-outs from your own photos or shop screenshots =================
+   Everything happens in this browser: crop, background removal (flood fill from the edges of the crop by
+   colour distance, holes kept, specks dropped, edge feathered) and placement on the body template.
+   Works best on a plain background: a wall, a bed sheet, a product photo. */
+const _labC=(r,g,b)=>{const f=v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4};const R=f(r),G=f(g),B=f(b);
+ let x=(R*.4124+G*.3576+B*.1805)/.95047,y=R*.2126+G*.7152+B*.0722,z=(R*.0193+G*.1192+B*.9505)/1.08883;const k=t=>t>.008856?Math.cbrt(t):7.787*t+16/116;x=k(x);y=k(y);z=k(z);return[116*y-16,500*(x-y),200*(y-z)]};
+function removeBg(src,rect,tol){const W=Math.max(8,Math.round(rect.w)),H=Math.max(8,Math.round(rect.h));const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d',{willReadFrequently:true});
+ g.drawImage(src,rect.x,rect.y,rect.w,rect.h,0,0,W,H);const im=g.getImageData(0,0,W,H),d=im.data,N=W*H,L=new Float32Array(N*3);
+ for(let i=0;i<N;i++){const l=_labC(d[i*4],d[i*4+1],d[i*4+2]);L[i*3]=l[0];L[i*3+1]=l[1];L[i*3+2]=l[2]}
+ const de=(i,a,b,c)=>{const x=L[i*3]-a,y=L[i*3+1]-b,z=L[i*3+2]-c;return Math.sqrt(x*x*.6+y*y+z*z)};
+ // background colour(s): median of the border band
+ const band=[];const bw=Math.max(2,Math.round(Math.min(W,H)*.012));for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(x<bw||y<bw||x>=W-bw||y>=H-bw)band.push(y*W+x);
+ const med=k=>{const a=band.map(i=>L[i*3+k]).sort((p,q)=>p-q);return a[a.length>>1]};const bg=[med(0),med(1),med(2)];
+ // edge strength (Sobel on lightness + colour): the flood fill does not cross the garment's outline
+ const E=new Float32Array(N);for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;let gx=0,gy=0;for(let k=0;k<3;k++){const w=k?1:.7,o=k;
+   const a=L[(i-W-1)*3+o],b=L[(i-W)*3+o],c=L[(i-W+1)*3+o],d2=L[(i-1)*3+o],f=L[(i+1)*3+o],g2=L[(i+W-1)*3+o],h2=L[(i+W)*3+o],j=L[(i+W+1)*3+o];
+   const sx=(c+2*f+j)-(a+2*d2+g2),sy=(g2+2*h2+j)-(a+2*b+c);gx+=sx*sx*w;gy+=sy*sy*w}E[i]=Math.sqrt(gx+gy)/4}
+ // colour models: background from the crop's border band, garment from its centre (small k-means each)
+ const dw=(i,c)=>{const x=L[i*3]-c[0],y=L[i*3+1]-c[1],z=L[i*3+2]-c[2];return Math.sqrt(x*x*.45+y*y*1.4+z*z*1.4)};
+ const km=(idx,k)=>{let C=[];for(let j=0;j<k;j++){const i=idx[Math.floor((j+.5)/k*idx.length)];C.push([L[i*3],L[i*3+1],L[i*3+2]])}
+  for(let it=0;it<8;it++){const S=C.map(()=>[0,0,0,0]);for(const i of idx){let b=0,bd=1e9;for(let j=0;j<k;j++){const d=dw(i,C[j]);if(d<bd){bd=d;b=j}}const t=S[b];t[0]+=L[i*3];t[1]+=L[i*3+1];t[2]+=L[i*3+2];t[3]++}
+   C=C.map((c,j)=>S[j][3]?[S[j][0]/S[j][3],S[j][1]/S[j][3],S[j][2]/S[j][3]]:c)}return C};
+ const sub=(a,n)=>{const o=[];const st=Math.max(1,Math.floor(a.length/n));for(let i=0;i<a.length;i+=st)o.push(a[i]);return o};
+ const ctr=[];for(let y=Math.floor(H*.3);y<H*.7;y+=2)for(let x=Math.floor(W*.3);x<W*.7;x+=2)ctr.push(y*W+x);
+ const BG=km(sub(band,1500),3),FG=km(sub(ctr,1500),5);
+ const k=tol==null?1:tol/14;const db=new Float32Array(N),like=new Uint8Array(N);
+ for(let i=0;i<N;i++){let a=1e9,b=1e9;for(const c of BG)a=Math.min(a,dw(i,c));for(const c of FG)b=Math.min(b,dw(i,c));db[i]=a;like[i]=(a<b*k&&a<34*k)||a<2.5?1:0}
+ const eT=Math.max(3,8/k);
+ const isBg=new Uint8Array(N),q=new Int32Array(N);let qh=0,qt=0;
+ for(const i of band)if(like[i]){isBg[i]=1;q[qt++]=i}
+ while(qh<qt){const i=q[qh++],x=i%W,y=(i/W)|0;for(const j of[x>0?i-1:-1,x<W-1?i+1:-1,y>0?i-W:-1,y<H-1?i+W:-1]){if(j<0||isBg[j]||!like[j])continue;if(E[j]>eT&&db[j]>4)continue;isBg[j]=1;q[qt++]=j}}
+ if(tol==null)tol=14;
+ // keep the big pieces of foreground only
+ const lab=new Int32Array(N).fill(-1),sizes=[];for(let i=0;i<N;i++){if(isBg[i]||lab[i]>=0)continue;const id=sizes.length;let n=0;qh=qt=0;q[qt++]=i;lab[i]=id;
+  while(qh<qt){const p=q[qh++];n++;const x=p%W,y=(p/W)|0;for(const j of[x>0?p-1:-1,x<W-1?p+1:-1,y>0?p-W:-1,y<H-1?p+W:-1])if(j>=0&&!isBg[j]&&lab[j]<0){lab[j]=id;q[qt++]=j}}sizes.push(n)}
+ const big=Math.max(...sizes,0),keep=sizes.map(s=>s>=Math.max(big*.06,N*.002));
+ let x0=W,y0=H,x1=-1,y1=-1;for(let i=0;i<N;i++){const on=!isBg[i]&&keep[lab[i]];d[i*4+3]=on?255:0;if(on){const x=i%W,y=(i/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+ if(x1<0)return null;g.putImageData(im,0,0);
+ // feather the edge a touch
+ const out=document.createElement('canvas');out.width=x1-x0+1;out.height=y1-y0+1;const o=out.getContext('2d');o.drawImage(cv,x0,y0,out.width,out.height,0,0,out.width,out.height);
+ const m=document.createElement('canvas');m.width=out.width;m.height=out.height;const mg=m.getContext('2d');mg.filter='blur(.8px)';mg.drawImage(out,0,0);o.globalCompositeOperation='destination-in';o.drawImage(m,0,0);
+ return{canvas:out,cover:sizes.reduce((a,s,i)=>a+(keep[i]?s:0),0)/N,tol}}
+/* where a cut-out sits on the body template, by category and view (template units) */
+function fitBox(cat,view,w,h){const ar=w/h;
+ if(cat==='bottom'){const H=288,Wd=Math.min(view==='side'?84:150,H*ar);const hh=Wd/ar;return[120-Wd/2+(view==='side'?2:0),221,Wd,Math.min(hh,300)]}
+ const maxW=view==='side'?86:cat==='outer'?204:198,maxH=cat==='outer'?236:226;let Wd=maxW,hh=Wd/ar;if(hh>maxH){hh=maxH;Wd=hh*ar}
+ return[120-Wd/2,cat==='outer'?24:28,Wd,hh]}
+/* the editor: photo with a crop box, a background-strength slider, and a live result on the body */
+function cutEditor(img,cat,view){const el=h('div',{class:'cutx'});const Wv=130,s=Math.min(Wv/img.width,190/img.height),vw=Math.round(img.width*s),vh=Math.round(img.height*s);
+ const view1=h('div',{class:'cutsrc',style:{width:vw+'px',height:vh+'px'}});const pc=document.createElement('canvas');pc.width=vw;pc.height=vh;pc.getContext('2d').drawImage(img,0,0,vw,vh);view1.append(pc);
+ const crop={x:.03,y:.03,w:.94,h:.94};const box=h('div',{class:'cropbox'});view1.append(box);
+ const place=()=>Object.assign(box.style,{left:crop.x*100+'%',top:crop.y*100+'%',width:crop.w*100+'%',height:crop.h*100+'%'});place();
+ for(const c of['nw','ne','sw','se','m']){const hd=h('i',{class:'ch '+c});box.append(hd);hd.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();hd.setPointerCapture(e.pointerId);const st0={...crop},sx=e.clientX,sy=e.clientY;
+  const mv=ev=>{const dx=(ev.clientX-sx)/vw,dy=(ev.clientY-sy)/vh;let{x,y,w,h:hh}=st0;
+   if(c==='m'){x=Math.min(Math.max(0,x+dx),1-w);y=Math.min(Math.max(0,y+dy),1-hh)}else{if(c.includes('w')){const nx=Math.min(Math.max(0,x+dx),x+w-.08);w+=x-nx;x=nx}if(c.includes('e'))w=Math.min(Math.max(.08,w+dx),1-x);if(c.includes('n')){const ny=Math.min(Math.max(0,y+dy),y+hh-.08);hh+=y-ny;y=ny}if(c.includes('s'))hh=Math.min(Math.max(.08,hh+dy),1-y)}
+   Object.assign(crop,{x,y,w,h:hh});place()};
+  const up=()=>{hd.removeEventListener('pointermove',mv);hd.removeEventListener('pointerup',up);run()};hd.addEventListener('pointermove',mv);hd.addEventListener('pointerup',up)})}
+ const tolI=h('input',{type:'range',min:'4',max:'40',value:'12','aria-label':'Background strength'});let autoT=true;tolI.addEventListener('change',()=>{autoT=false;run()});
+ const noBg=h('input',{type:'checkbox','aria-label':'Keep the background'});noBg.addEventListener('change',()=>run());
+ const res=h('div',{class:'cutres'}),msg=h('small',{class:'muted'});let last=null,timer=0;
+ function run(){clearTimeout(timer);timer=setTimeout(()=>{const r={x:crop.x*img.width,y:crop.y*img.height,w:crop.w*img.width,h:crop.h*img.height};
+  let out;if(noBg.checked){const c=document.createElement('canvas');c.width=Math.round(r.w);c.height=Math.round(r.h);c.getContext('2d').drawImage(img,r.x,r.y,r.w,r.h,0,0,c.width,c.height);out={canvas:c,cover:1}}else{out=removeBg(img,r,autoT?null:+tolI.value);if(out&&autoT)tolI.value=String(Math.round(out.tol))}
+  last=out;res.replaceChildren();if(!out){msg.textContent='Nothing left after removing the background. Lower the strength or tighten the crop.';return}
+  const b=fitBox(cat,view,out.canvas.width,out.canvas.height);const fig=h('div',{class:'cutfig'});const bimg=h('img',{src:view==='front'?'px/body-front.webp':'',alt:'',class:'cutbody'});if(view==='front')fig.append(bimg);
+  const u=out.canvas.toDataURL('image/png');fig.append(h('img',{src:u,alt:'',style:{position:'absolute',left:b[0]/240*100+'%',top:(b[1]+24)/580*100+'%',width:b[2]/240*100+'%',height:b[3]/580*100+'%'}}));res.append(fig);
+  msg.textContent=out.cover>.92&&!noBg.checked?'The background was barely removed: tighten the crop or raise the strength.':out.cover<.08?'Very little was kept: lower the strength.':'Drag the corners to crop. Adjust the strength if edges are missing or background remains.'},60)}
+ el.append(h('div',{class:'cutrow'},view1,res),h('div',{class:'cutctl'},h('label',{},'Background removal ',tolI),h('label',{},noBg,' Keep background'),msg));
+ const done=()=>new Promise(r=>{if(!last)return r(null);const b=fitBox(cat,view,last.canvas.width,last.canvas.height);
+  // store at template resolution (4 px per unit) so the cut-out is light
+  const c=document.createElement('canvas');c.width=Math.max(8,Math.round(b[2]*4));c.height=Math.max(8,Math.round(b[3]*4));const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(last.canvas,0,0,c.width,c.height);
+  c.toBlob(bl=>r(bl?{blob:bl,box:b.map(v=>Math.round(v*100)/100),url:URL.createObjectURL(bl)}:null),'image/webp',.9)});
+ setTimeout(run,0);return{el,done}}
+const cutURL=c=>c.url||('/_blob/'+c.id);
 /* ================= Atelier Studio ================= */
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $=s=>document.querySelector(s);
@@ -1341,10 +1426,11 @@ const _handURL=svgURL(handSVG());
 const viewSrc=(it,v)=>{if(it.cat==='hand')return{url:_handURL,box:[100,230,40,70],frame:[226,304],rigid:true,photo:true,mat:[.5,.05,18,0,0]};
  if(it.cat==='body')return{url:bodyURL(v),box:[0,FY,240,FH],frame:BODY_FRAME,rigid:true,photo:true,mat:[.5,.05,18,0,0]};
  if(it.cat==='shoes')return{...shoeView(it,v),frame:[480,560],rigid:true,photo:false,mat:[.35,.25,30,0,.02]};
+ if(v!=='front'&&it.cut&&it.cut[v])return{url:cutURL(it.cut[v]),box:it.cut[v].box,photo:true};
  if(v!=='front'&&it.px&&it.px[v])return{url:'px/'+it.id+'-'+v+'.webp',box:it.px[v],photo:true};
  const s=pxSrc(it,false);if(v==='side')return{...s,box:[78,s.box[1],84,s.box[3]]};return s};
-const pxSrc=(it,solo)=>it.px?{url:'px/'+it.id+(solo&&it.px.solo?'-solo':'')+'.webp',box:solo&&it.px.solo?it.px.solo:it.px.box,photo:true}:{url:artURL(it,false,false),box:[0,0,240,520]};
-const visURL=it=>isGear(it)?gearURL(it):it.px?pxSrc(it,true).url:artURL(it,false,true);
+const pxSrc=(it,solo)=>it.cut?{url:cutURL(it.cut),box:it.cut.box,photo:true}:it.px?{url:'px/'+it.id+(solo&&it.px.solo?'-solo':'')+'.webp',box:solo&&it.px.solo?it.px.solo:it.px.box,photo:true}:{url:artURL(it,false,false),box:[0,0,240,520]};
+const visURL=it=>it.cut&&!isGear(it)?cutURL(it.cut):isGear(it)?gearURL(it):it.px?pxSrc(it,true).url:artURL(it,false,true);
 const thumbImg=(it,cls)=>h('img',{src:visURL(it),alt:it.name,draggable:'false',decoding:'async',class:cls});
 const FY=BODY_FRAME[0],FH=BODY_FRAME[1]-BODY_FRAME[0];
 const boxLayer=(url,b,cls)=>h('img',{src:url,alt:'',draggable:'false',decoding:'async',class:'fl '+cls,style:{left:b[0]/240*100+'%',top:(b[1]-FY)/FH*100+'%',width:b[2]/240*100+'%',height:b[3]/FH*100+'%'}});
@@ -1392,7 +1478,8 @@ const sugTag=h('div',{class:'sugtag',hidden:true});stage.append(vbar,sugTag);
 function renderStage(o){const has=o.top||o.bottom||o.outer;
  const shoe=has?(o.shoes||sugShoe(o)):null;sugTag.hidden=!(shoe&&shoe.suggested);if(shoe&&shoe.suggested)sugTag.textContent='Suggested shoes: '+shoe.name.toLowerCase();
  if(fit3d)fit3d.set({top:o.top,bottom:o.bottom,outer:o.outer,shoes:shoe});
- if(cloth&&VIEW!=='3d'){cloth.set({body:bodyItem(VIEW),shoes:shoe,outer:o.outer,top:o.top,bottom:o.bottom,hand:VIEW==='side'?handItem:null},it=>viewSrc(it,VIEW));rig.replaceChildren()}
+ if(VIEW==='3d'&&fit3d)rig.replaceChildren();
+ else if(cloth&&VIEW!=='3d'){cloth.set({body:bodyItem(VIEW),shoes:shoe,outer:o.outer,top:o.top,bottom:o.bottom,hand:VIEW==='side'?handItem:null},it=>viewSrc(it,VIEW));rig.replaceChildren()}
  else{rig.replaceChildren(has?figureBox({...o,shoes:null}):'');rig.classList.toggle('live',!reduce)}
  $('#extras').replaceChildren(...['shoes','acc'].filter(k=>o[k]).map(k=>h('div',{class:'ex',title:o[k].name},thumbImg(o[k]))));
  $('#droptxt').textContent=has?'Drop pieces or looks here':'Drag a piece or a look here, or pick one from your collection'}
@@ -1669,7 +1756,7 @@ function openAdd(cat){addHint=SUBS[cat]?cat:'top';const m=$('#modal');
  const cam=h('input',{type:'file',accept:'image/*',capture:'environment',hidden:true}),lib=h('input',{type:'file',accept:'image/*',multiple:true,hidden:true});
  for(const inp of[cam,lib])inp.addEventListener('change',()=>{const fs=[...inp.files];inp.value='';if(fs.length)queuePhotos(fs)});
  m.replaceChildren(h('button',{class:'ibtn dclose',type:'button','aria-label':'Close',onclick:closeModal},svgI(IC.x)),h('h2',{},'Add to your wardrobe'),
-  h('p',{class:'why',style:{marginBottom:'16px'}},'Photograph one piece at a time: clothes, shoes or an accessory. Each photo is analysed for type, colours, pattern, material and style, and drawn as its own item. Nothing is added until you confirm it.'+(sample?'':' Automatic analysis is not available in this view, so you will fill in the details yourself.')),
+  h('p',{class:'why',style:{marginBottom:'16px'}},'Photograph one piece at a time (clothes, shoes or an accessory), or use a screenshot from a shop. Each photo is analysed for type, colours, pattern, material and style. Clothes are cut out of the photo so you see your real piece; add a back and a side photo for the other views. Nothing is added until you confirm it.'+(sample?'':' Automatic analysis is not available in this view, so you will fill in the details yourself.')),
   h('div',{class:'drow',style:{marginBottom:'16px'}},h('button',{class:'btn primary',type:'button',onclick:()=>cam.click()},svgI(IC.cam),'Take a photo'),h('button',{class:'btn',type:'button',onclick:()=>lib.click()},svgI(IC.img),'Choose photos'),cam,lib),
   h('div',{id:'addlist',class:'cmp'}));
  m.classList.add('on');m.setAttribute('aria-hidden','false');$('#scrim').classList.add('on')}
@@ -1680,8 +1767,8 @@ async function queuePhotos(fs){for(const f of fs){const card=h('div',{class:'cmp
    card.replaceChildren(h('img',{src:prev,alt:'Your photo',style:{borderRadius:'12px',maxHeight:'200px',objectFit:'contain',background:'var(--s2)'}}),h('div',{class:'muted'},sample?'Analysing colours, type, material and style…':'Fill in the details below.'));
    if(sample)try{a=await sample.json(AIQ3,{images:[blob]});if(a?.error){card.replaceChildren(h('div',{class:'muted'},'No single wardrobe item found in that photo. Try again with the piece filling the frame.'));continue}}catch(err){if(err?.code==='not_granted')sample=null;a=null}
    Object.assign(it,clean3(a,{cat:addHint,name:'New piece',colors:[avgColor(img)]}));
-   confirmCard(card,it,blob,prev)}catch{card.replaceChildren(h('div',{class:'muted'},'That photo could not be read. Try a JPG or PNG.'))}}}
-function confirmCard(card,it,blob,prev){const vis=h('div',{class:'fig',style:{display:'grid',placeItems:'center'}});const draw=()=>{vis.replaceChildren(isGear(it)?h('img',{src:gearURL(it),alt:'',style:{width:'86%'}}):h('img',{src:artURL(it,!reduce,true),alt:'',style:{position:'absolute',inset:'6%',width:'88%',height:'88%',objectFit:'contain'}}))};draw();
+   confirmCard(card,it,blob,prev,img)}catch{card.replaceChildren(h('div',{class:'muted'},'That photo could not be read. Try a JPG or PNG.'))}}}
+function confirmCard(card,it,blob,prev,img){const vis=h('div',{class:'fig',style:{display:'grid',placeItems:'center'}});const draw=()=>{vis.replaceChildren(isGear(it)?h('img',{src:gearURL(it),alt:'',style:{width:'86%'}}):h('img',{src:artURL(it,!reduce,true),alt:'',style:{position:'absolute',inset:'6%',width:'88%',height:'88%',objectFit:'contain'}}))};draw();
  const nm=h('input',{class:'input',value:it.name,'aria-label':'Name'});nm.addEventListener('input',()=>it.name=nm.value);
  const catS=h('select',{class:'sel','aria-label':'Category'},...Object.entries(CATN).map(([k,v])=>h('option',{value:k,selected:it.cat===k},v)));
  const subS=h('select',{class:'sel','aria-label':'Type'});const fillSub=()=>{subS.replaceChildren(...SUBS[it.cat].map(s=>h('option',{value:s,selected:it.sub===s},it.cat==='shoes'?SHOE_N[s]:s.replace(/^./,c=>c.toUpperCase()))))};fillSub();
@@ -1690,11 +1777,24 @@ function confirmCard(card,it,blob,prev){const vis=h('div',{class:'fig',style:{di
  const sh=h('span',{class:'muted',style:{fontSize:'12.5px',alignSelf:'center'}},it.colors.map(shade).join(' / '));cols.append(sh);
  const warn=h('div',{style:{fontSize:'12.5px',color:'#f0c89a'}});const dupWarn=()=>{const d=dupOf(it);warn.textContent=d?`This looks like your “${d.name}”. Add it only if it is a different piece.`:''};dupWarn();
  const meta=h('div',{class:'muted',style:{fontSize:'12.5px'}},[PATS[it.pattern],it.material,STYLES[it.style],it.design].filter(Boolean).join(' · '));
+ const eds={};const cutSec=h('div',{class:'cutsec'});
+ const useCut=h('input',{type:'checkbox','aria-label':'Use the real cut-out'});useCut.checked=true;
+ const addView=(v,image)=>{const ed=cutEditor(image,it.cat,v);eds[v]=ed;const wrap=h('div',{class:'cutv'},h('div',{class:'cuth'},h('b',{},{front:'Front',back:'Back',side:'Side'}[v]),v!=='front'?h('button',{class:'btn sm',type:'button',onclick:()=>{delete eds[v];wrap.remove();slots()}},'Remove'):null),ed.el);cutSec.insertBefore(wrap,more);slots()};
+ const pick=v=>{const inp=h('input',{type:'file',accept:'image/*',hidden:true});inp.addEventListener('change',async()=>{const f=inp.files[0];if(!f)return;try{const im=await loadImg(f);addView(v,drawC(im,1280))}catch{toast('That photo could not be read.')}});inp.click()};
+ const more=h('div',{class:'drow'});const slots=()=>{more.replaceChildren(...['back','side'].filter(v=>!eds[v]).map(v=>h('button',{class:'btn sm',type:'button',onclick:()=>pick(v)},'+ '+(v==='back'?'Back photo':'Side photo'))))};
+ const showCut=()=>{const on=useCut.checked&&!isGear(it);cutSec.hidden=!on};
+ useCut.addEventListener('change',showCut);
+ if(img&&!isGear(it)){cutSec.append(h('label',{class:'cutuse'},useCut,' Show my real piece (cut out from the photo) instead of a drawing'),h('small',{class:'muted'},'Works best on a plain wall, a bed sheet or a shop photo. Add the back and side so every view is your real piece.'),more);addView('front',drawC(img,1280))}
+ else cutSec.hidden=true;
+ catS.addEventListener('change',()=>{showCut();if(img&&!isGear(it)&&!eds.front&&useCut.checked)addView('front',drawC(img,1280))});
+ const collectCuts=async()=>{if(!useCut.checked||isGear(it)||!eds.front)return null;const o={};for(const v of['front','back','side'])if(eds[v]){const r=await eds[v].done();if(r)o[v]=r}return o.front?o:null};
  card.replaceChildren(h('div',{style:{display:'grid',gridTemplateColumns:'90px 1fr',gap:'10px'}},h('img',{src:prev,alt:'Your photo',style:{borderRadius:'10px',width:'90px',height:'110px',objectFit:'cover'}}),vis),
-  h('div',{class:'field'},h('label',{},'Name'),nm),h('div',{class:'drow'},catS,subS),h('div',{class:'field'},h('label',{},'Colours'),cols),meta,warn,
-  h('div',{class:'drow'},h('button',{class:'btn primary sm',type:'button',onclick:async e=>{e.target.disabled=true;await commitItem(it,blob);card.replaceChildren(h('div',{},h('b',{},it.name),h('div',{class:'muted'},'Added to your wardrobe.')))}},'Add to wardrobe'),h('button',{class:'btn sm',type:'button',onclick:()=>card.remove()},'Skip')));
+  h('div',{class:'field'},h('label',{},'Name'),nm),h('div',{class:'drow'},catS,subS),h('div',{class:'field'},h('label',{},'Colours'),cols),meta,warn,cutSec,
+  h('div',{class:'drow'},h('button',{class:'btn primary sm',type:'button',onclick:async e=>{e.target.disabled=true;const cuts=await collectCuts();await commitItem(it,blob,cuts);card.replaceChildren(h('div',{},h('b',{},it.name),h('div',{class:'muted'},'Added to your wardrobe.')))}},'Add to wardrobe'),h('button',{class:'btn sm',type:'button',onclick:()=>card.remove()},'Skip')));
  vis.style.position='relative';vis.style.aspectRatio='1/1.1';vis.style.borderRadius='12px';vis.style.background='radial-gradient(70% 60% at 50% 40%,#232227,#141416 72%)'}
-async function commitItem(it,blob){if(assets)try{const r=await assets.upload(blob);it.photo=r.id}catch{}
+async function commitItem(it,blob,cuts){if(assets)try{const r=await assets.upload(blob);it.photo=r.id}catch{}
+ if(cuts&&cuts.front){const up=async c=>{const o={box:c.box};if(assets)try{o.id=(await assets.upload(c.blob)).id}catch{}if(!o.id)Object.defineProperty(o,'url',{value:c.url,enumerable:false,writable:true});return o};
+  it.cut=await up(cuts.front);if(cuts.back)it.cut.back=await up(cuts.back);if(cuts.side)it.cut.side=await up(cuts.side)}
  const before=new Set(lookPool().filter(x=>x.q>=76).map(x=>x.sig));await store.item(it);S.newIds=[it.id,...S.newIds.filter(x=>x!==it.id)].slice(0,4);save2();_pool=null;
  const fresh=lookPool().filter(x=>x.q>=76&&its_(x.o).some(i=>i.id===it.id)&&!before.has(x.sig)).length;
  refreshAll();const isl=ISL.find(i=>i.key==='new');
