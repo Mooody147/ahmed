@@ -245,6 +245,18 @@ select.sel{appearance:none;background:var(--s2) url("data:image/svg+xml,%3Csvg x
 .stage .views button[aria-pressed=true]{background:rgba(255,255,255,.12);color:#fff}
 .sugtag{margin:8px 16px 0;display:flex;align-items:center;gap:8px;font-size:11.5px;line-height:1.35;color:var(--mu)}.sugtag::before{content:'';flex:none;width:6px;height:6px;border-radius:50%;background:var(--acc2);opacity:.8}.c3d{position:absolute;left:0;top:var(--ft,64px);width:100%;height:calc(100% - var(--ft,64px) - var(--fb,52px))}
 .figbox .fl.sug{opacity:.8}
+.idea{padding:14px 6px 16px;border-bottom:1px solid rgba(255,255,255,.06)}
+.ihead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start}.ihead b{display:block;font-size:14.5px}.ihead small{display:block;color:var(--mu2);font-size:11px;letter-spacing:.02em;margin-top:2px}
+.ipct{text-align:right}.ipct b{font:400 24px/1 var(--serif);color:var(--acc2)}.ipct small{font-size:10.5px;color:var(--mu);white-space:nowrap}
+.idesc{margin:6px 0 10px;font-size:12px;line-height:1.45;color:#b9b6c0}
+.ibody{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:center}
+.imini{position:relative;height:168px;border-radius:12px;background:radial-gradient(70% 60% at 50% 40%,#232227,#141416 72%);overflow:hidden}.imini .figbox{animation:none;filter:none}
+.ilist{list-style:none;margin:0;padding:0;display:grid;gap:7px}.iln{display:grid;grid-template-columns:18px minmax(0,1fr);gap:6px;align-items:start}
+.iln i{font-style:normal;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:10.5px;margin-top:1px;background:rgba(255,255,255,.06);color:var(--mu)}
+.iln.ok i{background:rgba(160,205,150,.16);color:#b6dca8}.iln.near i{background:rgba(214,190,140,.16);color:#e3cf9f}.iln.far i{background:rgba(230,140,120,.14);color:#e9a593}
+.iln b{display:block;font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.iln small{display:block;font-size:11px;line-height:1.3;color:var(--mu)}
+.iln.shoe b,.iln.opt b{color:#b9b6c0;font-weight:400}.iact{margin-top:12px;gap:8px;flex-wrap:wrap}
+#ctabs{display:grid;grid-template-columns:repeat(3,1fr);border-radius:16px}#ctabs button{padding:6px 2px;white-space:nowrap}@media(max-width:960px){#ctabs{grid-template-columns:repeat(6,1fr);border-radius:999px}#ctabs button{font-size:12px}}
 .wday{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 6px;border-bottom:1px solid rgba(255,255,255,.06)}
 .wday.today{background:rgba(255,255,255,.035);border-radius:12px}.wday.locked .wmini{outline:1px solid rgba(214,190,140,.5);outline-offset:2px}
 .wmini{position:relative;height:96px;border-radius:10px;background:radial-gradient(closest-side,rgba(255,255,255,.06),transparent);overflow:hidden}.wmini .figbox{animation:none;filter:none}
@@ -281,7 +293,7 @@ select.sel{appearance:none;background:var(--s2) url("data:image/svg+xml,%3Csvg x
  <aside class="panel rail" id="rail" aria-label="Collection">
   <div class="phead"><h2>Collection</h2></div>
   <div class="tabs" role="tablist" id="ctabs">
-   <button role="tab" data-t="pieces" aria-selected="true">Pieces</button><button role="tab" data-t="saved" aria-selected="false">Saved</button><button role="tab" data-t="week" aria-selected="false">Week</button><button role="tab" data-t="journal" aria-selected="false">Worn</button><button role="tab" data-t="insights" aria-selected="false">Insights</button>
+   <button role="tab" data-t="pieces" aria-selected="true">Pieces</button><button role="tab" data-t="saved" aria-selected="false">Saved</button><button role="tab" data-t="ideas" aria-selected="false">Ideas</button><button role="tab" data-t="week" aria-selected="false">Week</button><button role="tab" data-t="journal" aria-selected="false">Worn</button><button role="tab" data-t="insights" aria-selected="false">Insights</button>
   </div>
   <div class="rbody" id="rbody"></div>
  </aside>
@@ -1690,6 +1702,7 @@ function renderRail(t){if(t)railTab=t;document.querySelectorAll('#ctabs button')
      h('button',{class:'ibtn',type:'button','aria-label':'Delete',title:'Delete',onclick:()=>{S.saved=S.saved.filter(x=>x!==s);S.cmp.delete(s.id);persistSaved(s,true);buildCanvas();toast('Look deleted.',['Undo',()=>{S.saved.push(s);persistSaved(s);buildCanvas()}])}},svgI(IC.trash))))}),
    h('div',{class:'cmpbar'},h('button',{class:'btn primary sm',type:'button',disabled:S.cmp.size<2,onclick:openCompare,style:{width:'100%'}},S.cmp.size<2?'Tick two or more looks to compare':'Compare '+S.cmp.size+' looks')))}
  else if(railTab==='week')renderWeek(B);
+ else if(railTab==='ideas')renderIdeas(B);
  else if(railTab==='insights')renderInsights(B);
  else{const L=[...st.history].sort((a,b)=>b.date.localeCompare(a.date));if(!L.length){B.replaceChildren(h('div',{class:'empty'},'Nothing logged yet. Tap “I wore this” in the studio after you get dressed.'));return}
   B.replaceChildren(...L.map(e=>{const its=e.items.map(byId).filter(Boolean),o={};for(const it of its)o[it.cat]=it;const d=new Date(e.date+'T12:00');
@@ -1942,5 +1955,100 @@ function renderInsights(B){const H=st.history,cnt={},last={};for(const e of H)fo
    worn.length&&never.length?h('small',{},`Not worn yet (${never.length}): `+never.slice(0,8).map(i=>i.name).join(', ')+(never.length>8?'…':'')):null),
   h('div',{class:'ibox'},h('h4',{},'Your colour palette'),h('div',{class:'pal'},...famRows.map(([n,L])=>h('span',{class:'sw',title:L.map(i=>i.name).join(', ')},h('i',{style:{background:prim(L[0])}}),`${n} ${L.length}`))),
    missing.length?h('small',{},'Classic menswear colours you don’t own yet: '+missing.map(m=>m[0]).join(', ')+'. They pair with almost everything.'):h('small',{},'You own all the classic menswear anchor colours.'))].filter(Boolean))}
+/* ---- ideas: popular Pinterest-style outfit formulas, recreated from the pieces you own ---- */
+/* Each formula describes the look by type, colour and texture. Nothing is fetched from Pinterest. */
+const IDEAS=[
+ {id:'work',name:'Workwear chore jacket',trend:'Pinterest 2026 trend · workwear',desc:'A sturdy khaki or olive work jacket over a soft cream knit, everyday denim and brown boots.',
+  outer:{want:'Khaki or olive work jacket',subs:['overshirt','jacket'],cols:['#b09a6c','#6e6b45','#a7834f'],pat:['quilt','cord','solid']},
+  top:{want:'Plain cream or oatmeal knit',subs:['sweater','sweatshirt','tshirt'],cols:['#ece4d2','#d3c6ac'],pat:['knit','solid','heather']},
+  bottom:{want:'Mid or light blue jeans',subs:['jeans'],cols:['#5f7896','#8ea6c0']},shoe:['Brown suede boots','boots','#6b4a33']},
+ {id:'field',name:'Earthy field jacket',trend:'Pinterest 2026 trend · field jackets',desc:'A deep green field or corduroy jacket, an oatmeal layer and stone trousers: outdoorsy, calm and warm.',
+  outer:{want:'Dark green field jacket',subs:['jacket','overshirt'],cols:['#4f5a3e','#3f4a36'],pat:['cord','solid','quilt']},
+  top:{want:'Plain oatmeal or cream knit',subs:['sweater','sweatshirt'],cols:['#d3c6ac','#ece4d2'],pat:['knit','solid','heather']},
+  bottom:{want:'Stone or beige trousers',subs:['trousers','chinos'],cols:['#cdbf9f']},shoe:['Brown suede boots','boots','#6b4a33']},
+ {id:'oldmoney',name:'Quiet-luxury knit',trend:'Widely pinned · quiet luxury',desc:'A camel or oatmeal knit tucked into pleated beige trousers, no jacket, and loafers.',
+  outer:null,top:{want:'Camel or oatmeal knit',subs:['sweater'],cols:['#b88c5a','#d3c6ac'],pat:['knit','heather']},
+  bottom:{want:'Pleated beige trousers',subs:['trousers','chinos'],cols:['#cfc0a0'],kw:/pleat/i},shoe:['Dark brown suede loafers','loafers','#4a3022']},
+ {id:'qzip',name:'Quarter-zip and denim',trend:'Widely pinned · smart casual',desc:'A brown or black quarter-zip with light straight jeans and clean white sneakers.',
+  outer:{opt:true,want:'Optional navy or charcoal jacket',subs:['jacket','overshirt'],cols:['#2b3550','#44464b']},
+  top:{want:'Brown, navy or black quarter-zip',subs:['sweater','sweatshirt'],cols:['#6f4e37','#2b3550','#232323'],kw:/quarter-zip/i},
+  bottom:{want:'Light-blue straight jeans',subs:['jeans'],cols:['#8ea6c0'],kw:/straight/i},shoe:['White leather sneakers','sneakers','#efefeb']},
+ {id:'black',name:'All-black minimal',trend:'Widely pinned · monochrome',desc:'Black overshirt, black knit, black jeans and black boots: one colour, three textures.',
+  outer:{want:'Black overshirt',subs:['overshirt','jacket'],cols:['#1f1f1f']},
+  top:{want:'Black knit',subs:['sweater','sweatshirt'],cols:['#1f1f1f'],pat:['knit','solid']},
+  bottom:{want:'Black jeans',subs:['jeans','trousers'],cols:['#1f1f1f']},shoe:['Black leather boots','boots','#1c1c1e']},
+ {id:'pink',name:'Dusty-pink pop',trend:'Pinterest 2026 trend · pop of pink',desc:'A soft dusty-pink layer under a charcoal jacket with light jeans and white sneakers.',
+  outer:{want:'Charcoal jacket',subs:['jacket','overshirt'],cols:['#44464b']},
+  top:{want:'Dusty-pink sweatshirt',subs:['sweatshirt','sweater'],cols:['#d4a5a5','#c9989c'],pat:['solid','knit']},
+  bottom:{want:'Light-blue jeans',subs:['jeans'],cols:['#8ea6c0']},shoe:['White leather sneakers','sneakers','#efefeb']},
+ {id:'street',name:'Baggy streetwear',trend:'Widely pinned · streetwear',desc:'A graphic hoodie or sweatshirt, baggy light jeans and a puffer on top.',
+  outer:{want:'Black or olive puffer',subs:['puffer'],cols:['#222222','#59613f']},
+  top:{want:'Graphic hoodie or sweatshirt',subs:['hoodie','sweatshirt'],cols:['#e6e3dc','#8f8f8f','#222222'],pat:['print']},
+  bottom:{want:'Baggy light-wash jeans',subs:['jeans'],cols:['#a9b8c6'],kw:/baggy|wide/i},shoe:['White leather sneakers','sneakers','#efefeb']},
+ {id:'denim',name:'Double denim',trend:'Widely pinned · double denim',desc:'A light denim jacket over a pale knit, with darker jeans so the two blues contrast.',
+  outer:{want:'Light denim jacket',subs:['denim jacket'],cols:['#9fb2c4']},
+  top:{want:'White or grey knit',subs:['sweater','polo','sweatshirt','tshirt'],cols:['#ecebe6','#9a9a9a'],pat:['knit','solid','heather']},
+  bottom:{want:'Dark indigo or black jeans',subs:['jeans'],cols:['#2f3b52','#262626']},shoe:['White leather sneakers','sneakers','#efefeb']},
+ {id:'scandi',name:'Scandi grey turtleneck',trend:'Widely pinned · minimal',desc:'A grey turtleneck under a charcoal jacket, black jeans and Chelsea boots.',
+  outer:{want:'Charcoal jacket',subs:['jacket','overshirt'],cols:['#44464b']},
+  top:{want:'Grey turtleneck',subs:['sweater'],cols:['#8f8f8f'],kw:/turtle/i},
+  bottom:{want:'Black jeans',subs:['jeans','trousers'],cols:['#262626']},shoe:['Black Chelsea boots','boots','#1c1c1e']},
+ {id:'flannel',name:'Flannel and denim',trend:'Pinterest 2026 trend · vintage workwear',desc:'A plaid flannel overshirt open over a light crew, mid-blue jeans and brown boots.',
+  outer:{want:'Plaid flannel overshirt',subs:['overshirt'],cols:['#8e3b34','#7b746c'],pat:['checks']},
+  top:{want:'Plain white or oatmeal crew',subs:['sweater','sweatshirt','tshirt'],cols:['#ecebe6','#d3c6ac'],pat:['knit','solid','heather']},
+  bottom:{want:'Mid-blue jeans',subs:['jeans'],cols:['#5f7896']},shoe:['Brown suede boots','boots','#6b4a33']},
+ {id:'tonal',name:'Tonal brown and cream',trend:'Widely pinned · tonal neutrals',desc:'A brown puffer, a cream layer and beige trousers: one warm family from dark to light.',
+  outer:{want:'Chocolate-brown puffer',subs:['puffer','jacket'],cols:['#6b4f3a']},
+  top:{want:'Plain cream layer',subs:['sweatshirt','sweater'],cols:['#ece4d2'],pat:['solid','knit','heather']},
+  bottom:{want:'Beige trousers',subs:['trousers','chinos'],cols:['#cfc0a0']},shoe:['Tan suede sneakers','sneakers','#e6dccb']},
+ {id:'polo',name:'Knit polo, smart casual',trend:'Widely pinned · smart casual',desc:'A white knit polo with pleated beige trousers, a neat jacket optional, and loafers.',
+  outer:{opt:true,want:'Optional navy Harrington',subs:['jacket'],cols:['#2b3550']},
+  top:{want:'White or cream knit polo',subs:['polo'],cols:['#ecebe6']},
+  bottom:{want:'Pleated beige trousers',subs:['trousers','chinos'],cols:['#cfc0a0'],kw:/pleat/i},shoe:['Dark brown suede loafers','loafers','#4a3022']},
+ {id:'bluepuff',name:'Bold blue puffer',trend:'Widely pinned · colour pop',desc:'One bright cobalt puffer, everything else grey and black.',
+  outer:{want:'Cobalt puffer',subs:['puffer'],cols:['#2f4fb5']},
+  top:{want:'Grey knit',subs:['sweater','sweatshirt'],cols:['#9a9a9a']},
+  bottom:{want:'Black jeans',subs:['jeans'],cols:['#262626']},shoe:['White leather sneakers','sneakers','#efefeb']},
+ {id:'pastel',name:'Pastel knit, wide jeans',trend:'Widely pinned · relaxed fit',desc:'A mint or pastel knit with washed wide-leg jeans, no jacket.',
+  outer:null,top:{want:'Mint or lavender knit',subs:['sweater','sweatshirt'],cols:['#a8d5ba','#c3b4d6']},
+  bottom:{want:'Washed wide-leg jeans',subs:['jeans'],cols:['#8e9aa3'],kw:/wide|baggy/i},shoe:['White leather sneakers','sneakers','#efefeb']},
+ {id:'shacket',name:'Camel plaid shacket',trend:'Widely pinned · overshirts',desc:'A camel check shacket over black, with black jeans and brown boots.',
+  outer:{want:'Camel check shacket',subs:['overshirt'],cols:['#b08d5f'],pat:['checks']},
+  top:{want:'Black knit',subs:['sweater','sweatshirt'],cols:['#232323']},
+  bottom:{want:'Black jeans',subs:['jeans'],cols:['#232323']},shoe:['Brown suede boots','boots','#6b4a33']}];
+
+function slotFit(sp,it){if(!it)return 0;const sub=sp.subs.includes(it.sub)?1:.35;
+ const c=Math.min(...sp.cols.map(x=>Math.min(...(it.colors||['#888888']).slice(0,1).map(y=>dE(x,y)))));const col=Math.max(0,Math.min(1,1-(c-3)/22));
+ const pat=sp.pat?(sp.pat.includes(it.pattern)?1:.45):1,kw=sp.kw?(sp.kw.test(it.name)?1:.75):1;
+ return Math.max(0,Math.min(1,(.75*col+.25*pat)*(sub<1?.62:1)*kw))}
+let _ideaRes=null,_ideaKey='';
+function ideaLooks(){const key=st.items.map(i=>i.id+i.status).join(',');if(_ideaRes&&_ideaKey===key)return _ideaRes;
+ const top4=(k,sp)=>avail(k).map(it=>({it,s:slotFit(sp,it)})).sort((a,b)=>b.s-a.s).slice(0,4);const used=new Set(),res=[];
+ for(const R of IDEAS){const T=top4('top',R.top),Bm=top4('bottom',R.bottom);
+  const O=R.outer?[...top4('outer',R.outer),...(R.outer.opt?[{it:null,s:.85}]:[])]:[{it:null,s:1}];
+  const cand=[];for(const t of T)for(const b of Bm)for(const o of O){
+   const w=R.outer?(R.outer.opt?[.38,.42,.2]:[.33,.34,.33]):[.5,.5,0];const sim=w[0]*t.s+w[1]*b.s+w[2]*o.s;
+   const look={top:t.it,bottom:b.it,outer:o.it};const A=appraise(look);cand.push({look,sim,q:A.qc,f:.82*sim+.18*A.qc/100,ss:{top:t.s,bottom:b.s,outer:o.s},hm:A.c.hm})}
+  cand.sort((a,b)=>b.f-a.f);const sig=c=>[c.look.outer?.id,c.look.top?.id,c.look.bottom?.id].join();
+  const best=cand.find(c=>!used.has(sig(c)))||cand[0];if(!best)continue;used.add(sig(best));
+  const [nm,sub,hex]=R.shoe;best.shoe={id:'__idea_'+sub+hex.slice(1),cat:'shoes',sub,colors:[hex],name:nm,suggested:true,status:'ok'};res.push({R,...best})}
+ res.sort((a,b)=>b.sim-a.sim);_ideaKey=key;_ideaRes=res;return res}
+const closeWord=p=>p>=90?'Almost identical':p>=80?'Very close':p>=70?'Close':'Loosely inspired';
+function renderIdeas(B){const L=ideaLooks();
+ const card=x=>{const R=x.R,p=Math.round(x.sim*100),o={...x.look,shoes:null};
+  const line=(k,lab)=>{const sp=R[k];if(!sp)return x.look.outer&&k==='outer'?null:null;const it=x.look[k],s=x.ss[k];
+   if(!it)return h('li',{class:'iln opt'},h('i',{},'–'),h('span',{},h('b',{},sp.want),h('small',{},'Left out, as the formula allows')));
+   const st2=s>=.85?['ok','✓','Match']:s>=.65?['near','≈','Close stand-in']:['far','≠','Different'];
+   return h('li',{class:'iln '+st2[0],title:st2[2]},h('i',{},st2[1]),h('span',{},h('b',{},it.name),h('small',{},(s>=.85?'':'Formula: ')+(s>=.85?sp.want:sp.want.toLowerCase()))))};
+  const lines=[line('outer'),line('top'),line('bottom'),h('li',{class:'iln shoe'},h('i',{},'+'),h('span',{},h('b',{},x.shoe.name),h('small',{},'Not in your wardrobe yet: shown as a suggestion')))].filter(Boolean);
+  return h('div',{class:'idea'},
+   h('div',{class:'ihead'},h('div',{},h('b',{},R.name),h('small',{},R.trend)),h('div',{class:'ipct',title:'How close your version is to the formula'},h('b',{},p+'%'),h('small',{},closeWord(p)))),
+   h('p',{class:'idesc'},R.desc),
+   h('div',{class:'ibody'},h('div',{class:'imini'},figureBox({...x.look,shoes:x.shoe})),h('ul',{class:'ilist'},...lines)),
+   h('div',{class:'row iact'},h('button',{class:'btn sm primary',type:'button',onclick:()=>{putLook(o,R.name);toast('“'+R.name+'” is in the studio. Swap any piece, the rest stays.')}},'Open in studio'),
+    h('button',{class:'btn sm',type:'button',onclick:()=>{saveLook(o);toast('Saved “'+R.name+'”.')}},'Save look')))};
+ B.replaceChildren(h('div',{class:'whead'},h('div',{},h('b',{},'Pinterest-style looks from your wardrobe'),
+   h('small',{},'Fifteen popular outfit formulas, based on Pinterest’s 2026 men’s trends (workwear, field jackets, a pop of pink) and widely pinned classics. Each one is rebuilt from the pieces you own, closest first.'))),
+  ...L.map(card))}
 </script>
 </body></html>
