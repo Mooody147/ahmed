@@ -354,6 +354,7 @@ select.sel{appearance:none;background:var(--s2) url("data:image/svg+xml,%3Csvg x
 <div id="boot"><b>Atelier</b></div>
 <input id="files" type="file" accept="image/*" multiple hidden>
 <script>
+const PXV='?v=2';
 /* ---------- vocabulary ---------- */
 const CATS={outer:'Jacket',top:'Top',bottom:'Trousers',shoes:'Shoes'};
 const SUBS={top:['tshirt','polo','shirt','sweater','sweatshirt','hoodie'],outer:['jacket','overshirt','denim jacket','puffer','coat','blazer'],bottom:['jeans','trousers','chinos','joggers','shorts'],shoes:['sneakers','boots','loafers','formal','sandals']};
@@ -744,7 +745,7 @@ function makeCloth(canvas){
   void main(){vec4 c=texture2D(tex,vUv);if(c.a<.004)discard;
    if(shadow>0.){gl_FragColor=vec4(0.,0.,0.,c.a*.42*alpha);return;}
    vec3 rgb=c.rgb/max(c.a,.001);
-   float g=(h(floor(vUv*res))-.5)*grain*(1.-photo*.75);                          // fibre grain
+   float g=(h(floor(vUv*res))-.5)*grain*(1.-photo);                          // fibre grain
    vec3 N=normalize(vec3(vN.xy*1.6+vec2(g*1.4,g),1.));
    vec3 L=normalize(vec3(-.55+turn*.9,-.6,.75));vec3 V=vec3(0.,0.,1.);vec3 H=normalize(L+V);
    float wrap=mat.x,diff=clamp((dot(N,L)+wrap)/(1.+wrap),0.,1.);
@@ -753,7 +754,7 @@ function makeCloth(canvas){
    float spec=pow(max(dot(N,H),0.),mat.z)*mat.y;
    float fuzz=pow(1.-N.z,1.5)*mat.w*2.5+mat.w*.15;                  // soft rim of wool / knit fibres
    vec3 lit=rgb*(.42+.78*diff)*ao+vec3(1.,.97,.92)*(spec+fuzz*diff)*.9+g*.5;
-   vec3 ph=rgb*(.9+.2*diff)*(1.-fold*.26)+vec3(1.,.98,.95)*(spec*.45+fuzz*diff*.18);
+   vec3 ph=rgb*(.96+.08*diff)*(1.-fold*.14)+vec3(spec*.12);   // photo pieces: true colours, only a whisper of drape shading
    vec3 col=mix(lit,ph,photo);
    gl_FragColor=vec4(col*c.a,c.a)*alpha;}`));
  gl.linkProgram(prog);gl.useProgram(prog);
@@ -765,19 +766,18 @@ function makeCloth(canvas){
  let theta=0,sway=0,bob=0;
  /* ---------- build a fabric mesh for one garment ---------- */
  function build(it,src){if(typeof src==='string')src={url:src,box:[0,0,240,520]};const F=src.frame||[0,520],FH=F[1]-F[0],rigid=!!src.rigid;return new Promise(res=>{const im=new Image();im.onload=()=>{
-   const S=4,cv=document.createElement('canvas');cv.width=240*S;cv.height=FH*S;const g=cv.getContext('2d');g.imageSmoothingQuality='high';const B=src.box;g.drawImage(im,B[0]*S,(B[1]-F[0])*S,B[2]*S,B[3]*S);
-   // tight bounds of the drawing
-   const d=g.getImageData(0,0,cv.width,cv.height).data;let x0=1e9,y0=1e9,x1=-1,y1=-1;
-   for(let y=0;y<cv.height;y+=3)for(let x=0;x<cv.width;x+=3)if(d[(y*cv.width+x)*4+3]>8){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
-   x0=Math.max(0,x0-6);y0=Math.max(0,y0-6);x1=Math.min(cv.width,x1+6);y1=Math.min(cv.height,y1+6);
+   // texture = just the garment's own box, at up to 8 px per unit (sharp trousers/shirts); no full-frame canvas
+   const B=src.box,bx=Math.max(0,B[0]-1),by=Math.max(F[0],B[1]-1),bw=Math.min(240,B[0]+B[2]+1)-bx,bh=Math.min(F[1],B[1]+B[3]+1)-by;
+   const mx=Math.min(4096,gl.getParameter(gl.MAX_TEXTURE_SIZE)||2048),S=Math.max(2,Math.min(8,im.naturalHeight/B[3]*1.05,mx/bw,mx/bh));
+   const cv=document.createElement('canvas');cv.width=Math.ceil(bw*S);cv.height=Math.ceil(bh*S);const g=cv.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(im,(B[0]-bx)*S,(B[1]-by)*S,B[2]*S,B[3]*S);
    const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,cv);
    if(GL2){gl.generateMipmap(gl.TEXTURE_2D);const af=gl.getExtension('EXT_texture_filter_anisotropic');if(af)gl.texParameterf(gl.TEXTURE_2D,af.TEXTURE_MAX_ANISOTROPY_EXT,8)}gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,GL2?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-   const bx=x0/S,by=y0/S+F[0],bw=(x1-x0)/S,bh=(y1-y0)/S,C=rigid?6:26,R=Math.round(C*bh/bw*1.1)|0||40,n=(C+1)*(R+1);
+   const C=rigid?6:26,R=Math.round(C*bh/bw*1.1)|0||40,n=(C+1)*(R+1);
    const rest=new Float32Array(n*2),pos=new Float32Array(n*2),prev=new Float32Array(n*2),uv=new Float32Array(n*2),stiff=new Float32Array(n),nf=new Float32Array(n*3);
    const cat=it.cat,A=rigid?{}:artSpec(it),O=cat==='outer';
-   for(let r=0;r<=R;r++)for(let c=0;c<=C;c++){const i=r*(C+1)+c,x=bx+bw*c/C,y=by+bh*r/R;rest[i*2]=x;rest[i*2+1]=y;pos[i*2]=prev[i*2]=x;pos[i*2+1]=prev[i*2+1]=y;uv[i*2]=x/240;uv[i*2+1]=(y-F[0])/FH;
+   for(let r=0;r<=R;r++)for(let c=0;c<=C;c++){const i=r*(C+1)+c,x=bx+bw*c/C,y=by+bh*r/R;rest[i*2]=x;rest[i*2+1]=y;pos[i*2]=prev[i*2]=x;pos[i*2+1]=prev[i*2+1]=y;uv[i*2]=(x-bx)/bw;uv[i*2+1]=(y-by)/bh;
     // how firmly the body holds this point (1 = pinned): shoulders/waist pinned, hems and sleeves free
     let s;if(rigid)s=1;else if(cat==='bottom'){const f=Math.min(1,Math.max(0,(y-232)/270));s=y<246?1:.34*(1-f)**1.6+.012}
     else{const hem=by+bh,f=Math.min(1,Math.max(0,(y-52)/(hem-52))),side=Math.max(0,Math.abs(x-120)-(O?66:58))/30;
@@ -1339,7 +1339,7 @@ function makeFit3D(host){
    const lm=r=>_ring(r[0],sgn>0?r[1]:240-r[1],r[4],r[2],r[3]);addMesh(tubeGeo(THREE,B3.leg.map(lm),24),sk,g);addMesh(tubeGeo(THREE,B3.thigh.map(r=>_ring(r[0],sgn>0?r[1]:240-r[1],r[4],r[2]+1.5,r[3]+1.5)),24),base,g)}
   addMesh(tubeGeo(THREE,B3.shorts.map(r=>_ring(r[0],120,r[3],r[1]+1.2,r[2]+1.2)),36),base,g)}
  async function texSet(it){if(it.cut){const c=it.cut;return{f:await frameCanvas(cutURL(c),c.box),b:c.back?await frameCanvas(cutURL(c.back),c.back.box):null,s:c.side?await frameCanvas(cutURL(c.side),c.side.box):null}}
-  if(it.px){const f=await frameCanvas('px/'+it.id+'.webp',it.px.box);const b=it.px.back?await frameCanvas('px/'+it.id+'-back.webp',it.px.back):null;const s=it.px.side?await frameCanvas('px/'+it.id+'-side.webp',it.px.side):null;return{f,b,s}}
+  if(it.px){const f=await frameCanvas('px/'+it.id+'.webp'+PXV,it.px.box);const b=it.px.back?await frameCanvas('px/'+it.id+'-back.webp'+PXV,it.px.back):null;const s=it.px.side?await frameCanvas('px/'+it.id+'-side.webp'+PXV,it.px.side):null;return{f,b,s}}
   return{f:await frameCanvas(artURL(it,false,false),[0,0,240,520]),b:null,s:null}}
  async function garment(it){const k=it.cat,cvs=await texSet(it);if(!cvs.f||!alive)return null;
   const {parts,minY,maxY}=shellRings(cvs.f,k,k);const grp=new THREE.Group();const blank=texFromCanvas(THREE,document.createElement('canvas'));
@@ -1456,14 +1456,14 @@ const viewSrc=(it,v)=>{if(it.cat==='hand')return{url:_handURL,box:[100,230,40,70
  if(it.cat==='body')return{url:bodyURL(v),box:[0,FY,240,FH],frame:BODY_FRAME,rigid:true,photo:true,mat:[.5,.05,18,0,0]};
  if(it.cat==='shoes')return{...shoeView(it,v),frame:[480,560],rigid:true,photo:false,mat:[.35,.25,30,0,.02]};
  if(v!=='front'&&it.cut&&it.cut[v])return{url:cutURL(it.cut[v]),box:it.cut[v].box,photo:true};
- if(v!=='front'&&it.px&&it.px[v])return{url:'px/'+it.id+'-'+v+'.webp',box:it.px[v],photo:true};
+ if(v!=='front'&&it.px&&it.px[v])return{url:'px/'+it.id+'-'+v+'.webp'+PXV,box:it.px[v],photo:true};
  const s=pxSrc(it,false);if(v==='side')return{...s,box:[78,s.box[1],84,s.box[3]]};return s};
-const pxSrc=(it,solo)=>it.cut?{url:cutURL(it.cut),box:it.cut.box,photo:true}:it.px?{url:'px/'+it.id+(solo&&it.px.solo?'-solo':'')+'.webp',box:solo&&it.px.solo?it.px.solo:it.px.box,photo:true}:{url:artURL(it,false,false),box:[0,0,240,520]};
-const visURL=it=>it.cut&&!isGear(it)?cutURL(it.cut):isGear(it)?gearURL(it):it.px?pxSrc(it,true).url:artURL(it,false,true);
+const pxSrc=(it,solo,sm)=>it.cut?{url:cutURL(it.cut),box:it.cut.box,photo:true}:it.px?{url:'px/'+(sm?'sm/':'')+it.id+(solo&&it.px.solo?'-solo':'')+'.webp'+PXV,box:solo&&it.px.solo?it.px.solo:it.px.box,photo:true}:{url:artURL(it,false,false),box:[0,0,240,520]};
+const visURL=it=>it.cut&&!isGear(it)?cutURL(it.cut):isGear(it)?gearURL(it):it.px?pxSrc(it,true,true).url:artURL(it,false,true);
 const thumbImg=(it,cls)=>h('img',{src:visURL(it),alt:it.name,draggable:'false',decoding:'async',class:cls});
 const FY=BODY_FRAME[0],FH=BODY_FRAME[1]-BODY_FRAME[0];
 const boxLayer=(url,b,cls)=>h('img',{src:url,alt:'',draggable:'false',decoding:'async',class:'fl '+cls,style:{left:b[0]/240*100+'%',top:(b[1]-FY)/FH*100+'%',width:b[2]/240*100+'%',height:b[3]/FH*100+'%'}});
-const figLayer=it=>{const s=pxSrc(it,false);return boxLayer(s.url,s.box,'k-'+it.cat)};
+const figLayer=it=>{const s=pxSrc(it,false,true);return boxLayer(s.url,s.box,'k-'+it.cat)};
 const feetLayer=it=>boxLayer(pairURL(it),[0,488,240,56],'k-shoes'+(it.suggested?' sug':''));
 const figureBox=o=>h('div',{class:'figbox'},boxLayer('px/body-front.webp',[0,FY,240,FH],'k-body'),feetLayer(o.shoes||sugShoe(o)),...['bottom','top','outer'].filter(k=>o[k]).map(k=>figLayer(o[k])));
 const animVars=seed=>{const r=seeded(Math.abs(seed)%2147483646+1);return{'--d1':(5+r()*2.4).toFixed(2)+'s','--d2':(4+r()*1.8).toFixed(2)+'s','--d3':(4.6+r()*1.6).toFixed(2)+'s','--d4':(6+r()*4).toFixed(2)+'s','--dl':(-r()*6).toFixed(2)+'s'}};
