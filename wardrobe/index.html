@@ -47,6 +47,8 @@ select.sel{appearance:none;background:var(--s2) url("data:image/svg+xml,%3Csvg x
 .brand span{font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--mu2);white-space:nowrap}
 .top .grow{flex:1}
 .top .date{font-size:12px;color:var(--mu)}
+#world.lod .node .art>*{display:none}#world.lod .node .art{background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.01))}
+.seasonsw{display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.03)}.seasonsw button{display:flex;align-items:center;gap:6px;border:0;background:none;color:var(--mu);font:inherit;font-size:12px;padding:6px 12px;border-radius:999px;cursor:pointer;transition:background .2s,color .2s}.seasonsw button svg{width:15px;height:15px}.seasonsw button[aria-pressed="true"]{background:#efe7da;color:#141210;font-weight:600}@media(max-width:600px){.seasonsw button span{display:none}.seasonsw button{padding:6px 9px}.top{gap:10px}}.seasonsw button:focus-visible{outline:2px solid var(--acc,#d8b98a);outline-offset:2px}
 .panel{min-height:0;display:flex;flex-direction:column;background:var(--s1)}
 .rail{border-right:1px solid var(--line)}
 .studio{border-left:1px solid var(--line);overflow:auto;scrollbar-width:thin}
@@ -286,6 +288,7 @@ select.sel{appearance:none;background:var(--s2) url("data:image/svg+xml,%3Csvg x
  <header class="top">
   <div class="brand"><b>Atelier</b><span>Fashion studio</span></div>
   <div class="grow"></div>
+  <div class="seasonsw" id="season" role="group" aria-label="Season"></div>
   <span class="date" id="date"></span>
   <button class="btn sm" id="addBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg>Add piece</button>
  </header>
@@ -334,7 +337,7 @@ select.sel{appearance:none;background:var(--s2) url("data:image/svg+xml,%3Csvg x
   <div class="sec">
    <h3>AI stylist</h3>
    <div class="ctl"><span class="eyebrow">Occasion</span><div class="seg" id="occ"></div></div>
-   <div class="ctl"><span class="eyebrow">Weather</span><div class="seg" id="wx"></div></div>
+   <div class="ctl"><span class="eyebrow">Season</span><div class="seg" id="wx"></div></div>
    <p class="why" id="why"></p>
    <div class="claude" id="claude"></div>
   </div>
@@ -357,13 +360,13 @@ const SUBS={top:['tshirt','polo','shirt','sweater','sweatshirt','hoodie'],outer:
 const PATS={solid:'Solid',knit:'Knit',heather:'Heather',denim:'Denim',checks:'Checks',stripes:'Stripes',quilt:'Quilted',cord:'Corduroy',print:'Print / graphic'};
 const STATUS={ok:'Available',wash:'In the wash',iron:'At the ironer',away:'Not available'};
 const OCC={casual:['Casual',2],out:['Going out',2.8],work:['Work',3.3],formal:['Formal',4.2],sport:['Sport',1]};
-const WX={hot:'Hot',mild:'Mild',cold:'Cold'};
+const WX={cold:'Winter',hot:'Summer'};
 const SLOTS=['outer','top','bottom','shoes'];
 
 /* ---------- state ---------- */
 const todayKey=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const mo=new Date().getMonth()+1;
-const st={base:[],over:{},added:[],items:[],outfit:{outer:null,top:null,bottom:null,shoes:null},pins:{},occ:'casual',wx:[12,1,2].includes(mo)?'cold':[3,4,10,11].includes(mo)?'mild':'hot',history:[],seen:new Set(),catF:'all',stF:'ok',menu:null};
+const st={base:[],over:{},added:[],items:[],outfit:{outer:null,top:null,bottom:null,shoes:null},pins:{},occ:'casual',wx:[11,12,1,2,3].includes(mo)?'cold':'hot',history:[],seen:new Set(),catF:'all',stF:'ok',menu:null};
 const merge=()=>{st.items=[...st.base.map(b=>({...b,status:'ok',...(st.over[b.id]||{})})),...st.added].filter(i=>!i.hidden)};
 const byId=id=>st.items.find(i=>i.id===id)||null;
 const imgOf=it=>it.cut||it.src||'';
@@ -731,7 +734,7 @@ function matOfItem(it){const a=artSpec(it);
  if(['rib','finerib','cable','stockinette','waffle','heather'].includes(a.pat))return'knit';if(a.style==='harrington')return'wool';return'cotton'}
 
 function makeCloth(canvas){
- const gl=canvas.getContext('webgl',{premultipliedAlpha:true,alpha:true,antialias:true});if(!gl)return null;
+ const gl=canvas.getContext('webgl2',{premultipliedAlpha:true,alpha:true,antialias:true})||canvas.getContext('webgl',{premultipliedAlpha:true,alpha:true,antialias:true});const GL2=typeof WebGL2RenderingContext!=='undefined'&&gl instanceof WebGL2RenderingContext;if(!gl)return null;
  const sh=(t,src)=>{const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(s);return s};
  const prog=gl.createProgram();
  gl.attachShader(prog,sh(gl.VERTEX_SHADER,`attribute vec2 p;attribute vec2 uv;attribute vec3 nf;uniform vec4 M;uniform vec2 off;varying vec2 vUv;varying vec3 vN;
@@ -769,7 +772,7 @@ function makeCloth(canvas){
    x0=Math.max(0,x0-6);y0=Math.max(0,y0-6);x1=Math.min(cv.width,x1+6);y1=Math.min(cv.height,y1+6);
    const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,cv);
-   gl.generateMipmap&&0;gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+   if(GL2){gl.generateMipmap(gl.TEXTURE_2D);const af=gl.getExtension('EXT_texture_filter_anisotropic');if(af)gl.texParameterf(gl.TEXTURE_2D,af.TEXTURE_MAX_ANISOTROPY_EXT,8)}gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,GL2?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
    const bx=x0/S,by=y0/S+F[0],bw=(x1-x0)/S,bh=(y1-y0)/S,C=rigid?6:26,R=Math.round(C*bh/bw*1.1)|0||40,n=(C+1)*(R+1);
    const rest=new Float32Array(n*2),pos=new Float32Array(n*2),prev=new Float32Array(n*2),uv=new Float32Array(n*2),stiff=new Float32Array(n),nf=new Float32Array(n*3);
@@ -977,12 +980,19 @@ function fabricScore(o){const its=its_(o);let v=.9,t=[];const busy=its.filter(i=
  if(o.shoes&&o.shoes.sub==='sport'&&o.bottom&&o.bottom.formality>=3.3){v-=.3;t.push('running shoes with tailored trousers')}
  return{v:Math.max(0,Math.min(1,v)),t}}
 /* proportion & fit */
-function propScore(o){let v=.9,t=[];const tf=o.top?.fit,bf=o.bottom?.fit;const bigB=bf==='wide'||/baggy|wide/i.test(o.bottom?.name||'');
- if((tf==='relaxed'||o.top?.sub==='hoodie')&&bigB){v-=.22;t.push('loose top over wide trousers reads boxy')}
- if(o.outer?.sub==='puffer'&&bigB){v-=.15;t.push('puffer volume over wide legs')}
- if(o.outer?.sub==='puffer'&&o.top?.sub==='hoodie'&&o.top?.warmth>=3)v-=.05;
- if(tf==='slim'&&bigB)v+=.04;if(o.shoes&&bigB&&['sneakers','boots','sport'].includes(o.shoes.sub))v+=.04;
- if(o.shoes&&o.bottom&&['formal','loafers'].includes(o.shoes.sub)&&bigB){v-=.12;t.push('slim dress shoes under wide hems')}
+/* silhouette: the top half must carry as much volume as the trousers (oversized trousers -> relaxed/oversized top, never a tight top) */
+const botVol=b=>!b?1:(b.fit==='wide'||b.fit==='baggy'||/baggy|wide|oversi/i.test(b.name||''))?3:b.fit==='relaxed'?2:b.fit==='slim'?0:1;
+const topVol=t=>!t?1:t.fit==='slim'?0:(t.fit==='relaxed'||t.fit==='oversized'||['hoodie','sweatshirt'].includes(t.sub))?2:1;
+const outVol=j=>!j?0:(j.sub==='puffer'?(j.fit==='relaxed'?3:2.5):j.fit==='relaxed'||j.fit==='oversized'?2:1.5);
+const upVol=o=>Math.max(topVol(o.top),outVol(o.outer));
+function silOK(o){if(!o.top||!o.bottom)return true;const bv=botVol(o.bottom);if(bv<2)return true;
+ if(topVol(o.top)===0)return false;            // tight top over loose trousers: never
+ return upVol(o)>=bv-1}                         // wide trousers need a relaxed top or a roomy jacket
+function propScore(o){let v=.9,t=[];const bv=botVol(o.bottom),uv=upVol(o),tv=topVol(o.top);
+ if(bv>=2){if(uv>=bv-.5){v+=.08;t.push('relaxed on top and bottom: one balanced oversized line')}else if(uv<bv-1){v-=.3;t.push('the top is too fitted for loose trousers')}else{v-=.08;t.push('a roomier top would balance the loose trousers')}}
+ if(bv<=1&&tv===2&&!o.outer&&o.top?.sub!=='hoodie')v-=.02;
+ if(o.shoes&&bv>=2&&['sneakers','boots','sport'].includes(o.shoes.sub))v+=.04;
+ if(o.shoes&&bv>=2&&['formal','loafers'].includes(o.shoes.sub)){v-=.12;t.push('slim dress shoes under wide hems')}
  return{v:Math.max(0,Math.min(1,v)),t}}
 /* season */
 function seasonScore(o,w){const its=its_(o);const warm=(o.outer?.warmth||0)*.8+(o.top?.warmth||2);let v=1;
@@ -998,8 +1008,15 @@ function balanceScore(o,c){let v=.85;const up=o.top||o.outer;if(up&&o.bottom){co
 
 /* ---- full appraisal: quality 0–100, factor breakdown, hard gates, reasons ---- */
 const FW={colour:.52,style:.16,fabric:.11,prop:.09,balance:.12};
+/* season mode: an outfit must be wearable in it, not just score well */
+const shortSleeve=t=>!!t&&(t.sub==='tshirt'||(typeof artSpec==='function'&&!!artSpec(t).short));
+function wearable(o,w){if(!w)return true;const ow=o.outer?.warmth||0,tw=o.top?.warmth||2;
+ if(w==='cold'){if(o.bottom?.sub==='shorts')return false;if(shortSleeve(o.top)&&!(o.outer&&ow>=3))return false;return(!!o.outer&&ow>=2&&tw+ow>=3)||tw>=3}
+ if(w==='hot'){if(o.outer&&ow>=3)return false;if(tw>=3)return false;if(o.outer&&tw+ow>3)return false;return true}
+ return true}
+const seasonShoes=(L,w)=>L.filter(s=>!s||!(w==='hot'&&s.sub==='boots'||w==='cold'&&s.sub==='sandals'));
 function appraise(o,{occ=null,wx=null}={}){const c=colourOf(o),s=styleScore(o,null),f=fabricScore(o),p=propScore(o),b=balanceScore(o,c),se=wx?seasonScore(o,wx):null;
- let gate=null;if(c.worst<.3)gate='colour';else if(c.v<.55)gate='colour';else if(s.spread>2||s.ls>2)gate='style';else if(f.v<.5)gate='fabric';
+ let gate=null;if(c.worst<.3)gate='colour';else if(c.v<.55)gate='colour';else if(s.spread>2||s.ls>2)gate='style';else if(f.v<.5)gate='fabric';if(wx&&!wearable(o,wx))gate='season';if(!silOK(o))gate='proportion';
  const raw=100*(FW.colour*c.v+FW.style*s.v+FW.fabric*f.v+FW.prop*p.v+FW.balance*b.v);const sc=v=>Math.max(1,Math.min(99,Math.round(100*(v/100-.6)/.36)));
  const q=sc(raw);let qc=raw,oc=null;if(occ){oc=Math.max(0,1-Math.abs(s.avg-OCC[occ][1])*.28);qc*=.85+.15*oc}if(se)qc*=.8+.2*se.v;
  return{q,qc:sc(qc),gate,c,s,f,p,b,se,fac:{colour:c.v,style:s.v,fabric:f.v,prop:p.v,balance:b.v,occasion:oc,season:se?se.v:null}}}
@@ -1027,9 +1044,9 @@ function bestShoes(o,shoes,ctx){if(!shoes.length)return{shoe:null,A:appraise(o,c
  for(const sh of shoes){const A=appraise({...o,shoes:sh},ctx);if(A.gate)continue;L.push({sh,A})}
  L.sort((a,b)=>b.A.q-a.A.q);if(!L.length)return null;return{shoe:L[0].sh,A:L[0].A,alt:L.slice(1,4).map(x=>x.sh)}}
 let _pool=null,_poolKey='';
-function lookPool(){const key=st.items.map(i=>i.id+i.status+(i.colors||[]).join()+i.cat).join(',');if(_pool&&key===_poolKey)return _pool;_poolKey=key;
- const T=avail('top'),B=avail('bottom'),O=[null,...avail('outer')],S=avail('shoes'),out=[];
- for(const t of T)for(const b of B)for(const j of O){const o={outer:j,top:t,bottom:b,shoes:null,acc:null};const base=appraise(o);if(base.gate)continue;
+function lookPool(){const key=st.wx+st.items.map(i=>i.id+i.status+(i.colors||[]).join()+i.cat+i.warmth).join(',');if(_pool&&key===_poolKey)return _pool;_poolKey=key;
+ const T=avail('top'),B=avail('bottom'),O=[null,...avail('outer')],S=seasonShoes(avail('shoes'),st.wx),out=[];
+ for(const t of T)for(const b of B)for(const j of O){const o={outer:j,top:t,bottom:b,shoes:null,acc:null};if(!wearable(o,st.wx))continue;const base=appraise(o);if(base.gate)continue;
   const r=bestShoes(o,S,{})||{shoe:null,A:base,alt:[]};o.shoes=r.shoe;
   out.push({o,A:r.A,q:r.A.q,alt:r.alt,id:idOf(o),sig:sigOf(o),occ:occOf(o)})}
  out.sort((a,b)=>b.q-a.q);
@@ -1046,7 +1063,7 @@ function curate(pool,{n=24,minQ=80,cap={top:2,bottom:4,outer:3,shoes:6},filter=(
 
 /* complete an outfit around the pieces the user fixed: never touches locked slots */
 function completeAround(locked,{occ,wx,n=6,exclude=new Set()}={}){const opts=k=>{if(k in locked)return[locked[k]];const c=avail(k);return k==='outer'||k==='acc'?[null,...c]:k==='shoes'?(c.length?c:[null]):c.length?c:[null]};
- const L={outer:opts('outer'),top:opts('top'),bottom:opts('bottom'),shoes:opts('shoes'),acc:opts('acc')};const hasLock=Object.keys(locked).length>0;
+ const L={outer:opts('outer'),top:opts('top'),bottom:opts('bottom'),shoes:'shoes' in locked?opts('shoes'):(seasonShoes(opts('shoes'),wx).length?seasonShoes(opts('shoes'),wx):opts('shoes')),acc:opts('acc')};const hasLock=Object.keys(locked).length>0;
  // stage 1: clothing only; keep a shortlist of the strongest bases
  let base=[];for(const a of L.outer)for(const t of L.top)for(const b of L.bottom){const o={outer:a,top:t,bottom:b,shoes:null,acc:null};const A=appraise(o,{occ,wx});if(A.gate&&!hasLock)continue;base.push({o,s:A.qc-(A.gate?40:0)})}
  base.sort((x,y)=>y.s-x.s);base=base.slice(0,40);
@@ -1261,9 +1278,9 @@ function texFromCanvas(THREE,cv){const t=new THREE.CanvasTexture(cv);t.minFilter
 const _imgCache=new Map();
 function loadImg3(url){if(_imgCache.has(url))return _imgCache.get(url);const p=new Promise(res=>{const im=new Image();im.decoding='async';im.onload=()=>res(im);im.onerror=()=>res(null);im.src=url});_imgCache.set(url,p);return p}
 /* draw an image into the shared garment frame (x 0…240, y 0…560) at 2 px per unit */
-async function frameCanvas(url,box){const im=await loadImg3(url);if(!im)return null;const S=2,cv=document.createElement('canvas');cv.width=240*S;cv.height=560*S;const g=cv.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(im,box[0]*S,box[1]*S,box[2]*S,box[3]*S);return cv}
+async function frameCanvas(url,box){const im=await loadImg3(url);if(!im)return null;const S=4,cv=document.createElement('canvas');cv.width=240*S;cv.height=560*S;const g=cv.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(im,box[0]*S,box[1]*S,box[2]*S,box[3]*S);return cv}
 /* ---- garment shell from its front outline ---- */
-function shellRings(cv,cat,layer){const S=2,W=cv.width,d=cv.getContext('2d').getImageData(0,0,W,cv.height).data,A=(x,y)=>x>=0&&x<240&&d[((y*S|0)*W+(x*S|0))*4+3]>110;
+function shellRings(cv,cat,layer){const S=cv.width/240,W=cv.width,d=cv.getContext('2d').getImageData(0,0,W,cv.height).data,A=(x,y)=>x>=0&&x<240&&d[((y*S|0)*W+(x*S|0))*4+3]>110;
  /* the garment's shell is the body's own shape inflated by ease, widened only where the photo hangs wider than that */
  const ease=layer==='outer'?7:layer==='top'?3.5:2.5;let minY=1e9,maxY=-1;
  const ext=(y,x0,x1)=>{let l=-1,r=-1;for(let x=x0;x<=x1;x+=.5)if(A(x,y)){if(l<0)l=x;r=x}return l<0?null:[l,r]};
@@ -1303,7 +1320,7 @@ function makeFit3D(host){
  const mats=[],groups={},want={};
  const ready=loadThree().then(T=>{THREE=T;if(!alive)return;
   cv=document.createElement('canvas');cv.className='c3d';Object.assign(cv.style,{touchAction:'none',cursor:'grab'});host.insertBefore(cv,host.querySelector('.meta'));
-  ren=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true,powerPreference:'high-performance'});ren.setPixelRatio(Math.min(2,devicePixelRatio||1));ren.outputEncoding=THREE.sRGBEncoding;
+  ren=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true,powerPreference:'high-performance'});ren.setPixelRatio(Math.min(3,devicePixelRatio||1));ren.outputEncoding=THREE.sRGBEncoding;
   scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(16,1,10,8000);root=new THREE.Group();scene.add(root);
   buildBody();
   // floor shadow
@@ -1516,7 +1533,7 @@ function renderAI(o,refreshAlts){const has=o.top&&o.bottom;const A=has?appraise(
  $('#sc').textContent=A?A.q:'—';$('#hm').textContent=A?STORY[A.c.hm]:'';$('#hm').title=A?STORY[A.c.hm]+' · '+{high:'High contrast',medium:'Balanced contrast',low:'Soft contrast'}[A.c.con]:'';
  $('#why').textContent=A?whyText(o,A)+(o.shoes?'':' '+(avail('shoes').length?'':'Shoes: '+shoeAdvice(o)+' would finish it (add your shoes to make it exact).')):'Lock the pieces you want, then let the stylist complete the outfit around them. Your locked pieces are never replaced.';
  $('#bars').replaceChildren(...(A?Object.entries(A.fac).filter(([,v])=>v!=null).map(([k,v])=>h('div',{class:'bar'},h('span',{},FACN[k]),h('div',{class:'tr'},h('i',{style:{width:Math.round(v*100)+'%'}})),h('b',{},Math.round(v*100)))):[h('div',{class:'muted'},'Pick a top and trousers to see the breakdown.')]));
- const notes=[];if(A){for(const n of A.c.notes.slice(0,3))notes.push((n.v<.45?'Watch: ':'')+n.t.replace(/^./,c=>c.toUpperCase())+' ('+CATN[n.a].toLowerCase()+' + '+CATN[n.b].toLowerCase()+').');for(const t of[...A.f.t,...A.p.t])notes.push(t.replace(/^./,c=>c.toUpperCase())+'.');if(A.gate)notes.unshift('This combination fails the '+A.gate+' check; the stylist would not suggest it.')}
+ const notes=[];if(A){for(const n of A.c.notes.slice(0,3))notes.push((n.v<.45?'Watch: ':'')+n.t.replace(/^./,c=>c.toUpperCase())+' ('+CATN[n.a].toLowerCase()+' + '+CATN[n.b].toLowerCase()+').');for(const t of[...A.f.t,...A.p.t])notes.push(t.replace(/^./,c=>c.toUpperCase())+'.');if(A.gate)notes.unshift(A.gate==='season'?(st.wx==='cold'?'Too light for winter: add a jacket or a warmer top.':'Too heavy for summer: drop the jacket or the knit.'):A.gate==='proportion'?'The top is too fitted for these loose trousers: pick a relaxed top or a roomy jacket so the whole outfit reads oversized.':'This combination fails the '+A.gate+' check; the stylist would not suggest it.')}
  $('#notes').replaceChildren(...notes.map(t=>h('li',{},t)));
  if(refreshAlts||!altCache.length){const L=locked();altCache=completeAround(L,{occ:st.occ,wx:st.wx,n:7,exclude:new Set([idOf(o)])}).slice(0,6)}
  $('#altsub').textContent=Object.keys(locked()).length?'built around your locked pieces':'';
@@ -1524,7 +1541,13 @@ function renderAI(o,refreshAlts){const has=o.top&&o.bottom;const A=has?appraise(
 function afterCraft(refresh){const o=craftO();for(const k of SLOTS)st.outfit[k]=o[k]?.id||null;renderStage(o);renderSlots();renderAI(o,refresh);$('#stitle').textContent=S.title;markInStudio();save2()}
 function chips(box,obj,cur,on){box.replaceChildren(...Object.entries(obj).map(([k,v])=>h('button',{type:'button','aria-pressed':String(cur===k),onclick:()=>on(k)},Array.isArray(v)?v[0]:v)))}
 function renderControls(){chips($('#occ'),Object.fromEntries(Object.entries(OCC)),st.occ,k=>{st.occ=k;local.save();renderControls();altCache=[];afterCraft(true)});
- chips($('#wx'),WX,st.wx,k=>{st.wx=k;local.save();renderControls();altCache=[];afterCraft(true)})}
+ chips($('#wx'),WX,st.wx,setSeason);renderSeason()}
+const SEAS_IC={cold:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 2v20M4.9 6l14.2 12M19.1 6 4.9 18M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5"/></svg>',hot:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>'};
+function renderSeason(){const box=$('#season');if(!box)return;box.replaceChildren(...['hot','cold'].map(k=>{const b=h('button',{type:'button','aria-pressed':String(st.wx===k),title:k==='cold'?'Winter: only outfits warm enough for the cold':'Summer: light outfits, no heavy layers',onclick:()=>setSeason(k)});b.innerHTML=SEAS_IC[k]+'<span>'+WX[k]+'</span>';return b}))}
+function setSeason(k){if(st.wx===k)return;st.wx=k;local.save();renderControls();altCache=[];
+ if(S.week&&S.week.days){for(const d of S.week.days){d.wx=k;if(d.ids){const o={};for(const s of KEYS)o[s]=d.ids[s]?byId(d.ids[s]):null;if(!o.top||!wearable(o,k)){d.ids=null;d.lock=false}}}try{planWeek()}catch{}}
+ const o=craftO();if(o.top&&o.bottom&&!wearable(o,k))completeNow(false);else afterCraft(true);
+ buildCanvas();renderRail();save2();toast(k==='cold'?'Winter mode: every look is warm enough to wear in the cold.':'Summer mode: light looks only, no heavy layers.')}
 $('#save').addEventListener('click',()=>{const o=craftO();if(!o.top||!o.bottom){toast('Add at least a top and trousers first.');return}saveLook(o)});
 $('#wore').addEventListener('click',()=>{if(!craftO().top)return;wore()});
 $('#ask').addEventListener('click',askStylist);
@@ -1539,11 +1562,11 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/
  const studioVis=innerWidth>960||$('#studio').classList.contains('on');if(studioVis&&VIEW==='3d')stageBand();
  if(cloth&&studioVis&&!document.hidden&&VIEW!=='3d'){if(!tdrag){dragY+=dragV;dragV*=.9;dragY*=.965}
   const ry=(reduce?0:Math.sin(t*2*Math.PI/11)*12)+dragY,bob=reduce?0:Math.sin(t*1.1)*2,sw=reduce?0:Math.sin(t*.8)*.012+Math.sin(t*.31)*.006;
-  const r=stage.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1),W=Math.round(r.width*d),H=Math.round(r.height*d);
+  const r=stage.getBoundingClientRect(),d=Math.min(3,devicePixelRatio||1),W=Math.round(r.width*d),H=Math.round(r.height*d);
   if(W>0&&H>0){if(clothCv.width!==W||clothCv.height!==H){clothCv.width=W;clothCv.height=H}
    const [bt,bb2]=stageBand();let sx=(H-(bt+bb2)*d)/FH;sx=Math.min(sx,W*.92/240);const rh=FH*sx,rw=240*sx,box={x:(W-rw)/2,y:bt*d+((H-(bt+bb2)*d)-rh)/2-FY*sx,w:rw};cloth.frame(now,dt,{turn:ry*Math.PI/180,sw,bb:bob});cloth.draw(W,H,box);
 }}
- if(cloth2&&drawerIt&&$('#drawer').classList.contains('on')&&cloth2Cv.isConnected){const r=cloth2Cv.parentElement.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1),W=Math.round(r.width*d),H=Math.round(r.height*d);
+ if(cloth2&&drawerIt&&$('#drawer').classList.contains('on')&&cloth2Cv.isConnected){const r=cloth2Cv.parentElement.getBoundingClientRect(),d=Math.min(3,devicePixelRatio||1),W=Math.round(r.width*d),H=Math.round(r.height*d);
   if(W>0&&H>0){if(cloth2Cv.width!==W||cloth2Cv.height!==H){cloth2Cv.width=W;cloth2Cv.height=H}
    const b=pxSrc(drawerIt,true).box,s=Math.min(W*.84/b[2],H*.9/b[3]);cloth2.frame(now,dt,{turn:Math.sin(t*2*Math.PI/9)*.32,sw:Math.sin(t*.8)*.012,bb:Math.sin(t*1.1)*1.6});
    cloth2.draw(W,H,{x:W/2-(b[0]+b[2]/2)*s,y:H/2-(b[1]+b[3]/2)*s,w:240*s})}}
@@ -1554,8 +1577,8 @@ const cv=$('#canvas'),world=$('#world');const V={x:0,y:0,z:.5};const NODES=new M
 const LOOK_W=180,LOOK_H=340,PC_W=128,PC_H=168,GAP=26;
 let wcT=0;function applyView(){world.style.willChange='transform';clearTimeout(wcT);wcT=setTimeout(()=>world.style.willChange='',180);world.style.transform=`translate(${V.x}px,${V.y}px) scale(${V.z})`;$('#zlab').textContent=Math.round(V.z*100)+'%';
  const g=24*V.z;$('#dots').style.backgroundSize=`${g}px ${g}px`;$('#dots').style.backgroundPosition=`${V.x}px ${V.y}px`;$('#dots').style.opacity=V.z<.2?'.2':'.55';scheduleLive()}
-let liveT=0;function scheduleLive(){if(liveT)return;liveT=requestAnimationFrame(()=>{liveT=0;const r=cv.getBoundingClientRect(),x0=-V.x/V.z,y0=-V.y/V.z,x1=x0+r.width/V.z,y1=y0+r.height/V.z,animate=!reduce&&V.z>.14;
- for(const n of NODES.values()){const on=animate&&n.x+n.w>x0&&n.x<x1&&n.y+n.h>y0&&n.y<y1;if(on!==n.live){n.live=on;n.el.classList.toggle('live',on)}}})}
+let liveT=0;function scheduleLive(){if(liveT)return;liveT=requestAnimationFrame(()=>{liveT=0;const lod=V.z<.2;world.classList.toggle('lod',lod);const r=cv.getBoundingClientRect(),x0=-V.x/V.z,y0=-V.y/V.z,x1=x0+r.width/V.z,y1=y0+r.height/V.z,animate=!reduce&&V.z>.14;
+ const m=Math.max(400,300/V.z);for(const n of NODES.values()){const vis=n.x+n.w>x0-m&&n.x<x1+m&&n.y+n.h>y0-m&&n.y<y1+m;if(vis!==n.inDom){n.inDom=vis;if(vis)world.append(n.el);else n.el.remove()}if(vis&&!lod&&n.build&&!n.built){n.built=1;n.build()}const on=animate&&vis&&n.x+n.w>x0&&n.x<x1&&n.y+n.h>y0&&n.y<y1;if(on!==n.live){n.live=on;n.el.classList.toggle('live',on)}}})}
 function zoomAt(f,cx,cy){const r=cv.getBoundingClientRect();cx??=r.width/2;cy??=r.height/2;const nz=Math.max(.04,Math.min(4,V.z*f));const wx=(cx-V.x)/V.z,wy=(cy-V.y)/V.z;V.z=nz;V.x=cx-wx*nz;V.y=cy-wy*nz;applyView()}
 function fitRect(b,pad=60,anim){const r=cv.getBoundingClientRect(),top=innerWidth>960?70:120;const z=Math.max(.04,Math.min(1.2,Math.min((r.width-pad*2)/(b.x1-b.x0),(r.height-pad-top)/(b.y1-b.y0))));
  const T={z,x:(r.width-(b.x1-b.x0)*z)/2-b.x0*z,y:top+(r.height-top-(b.y1-b.y0)*z)/2-b.y0*z};
@@ -1594,13 +1617,16 @@ function dropNode(n){if(n.kind==='piece')putPiece(n.it);else{putLook(n.o,n.label
 addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea'))return;if(e.key==='+'||e.key==='=')zoomAt(1.2);if(e.key==='-')zoomAt(.83);if(e.key==='0')fitRect(WB,60,true);if(e.key==='Escape'){closePop();closeDrawer();closeModal()}
  const k={ArrowLeft:[60,0],ArrowRight:[-60,0],ArrowUp:[0,60],ArrowDown:[0,-60]}[e.key];if(k&&!e.target.closest('.studio,.rail')){V.x+=k[0];V.y+=k[1];applyView()}});
 
-/* --- building the canvas: curated looks only, grouped into colour stories --- */
+/* --- building the canvas: your pieces by category, and every matching look grouped into colour stories --- */
+const PCAT=[['outer','Jackets <em>&amp; coats</em>',i=>i.cat==='outer'],['shirt','<em>Shirts</em>',i=>i.cat==='top'&&i.sub==='shirt'],['knit','<em>Knitwear</em>',i=>i.cat==='top'&&i.sub==='sweater'],
+ ['sweat','Sweatshirts <em>&amp; hoodies</em>',i=>i.cat==='top'&&['sweatshirt','hoodie'].includes(i.sub)],['tee','Polos <em>&amp; tees</em>',i=>i.cat==='top'&&!['shirt','sweater','sweatshirt','hoodie'].includes(i.sub)],
+ ['jeans','<em>Jeans</em>',i=>i.cat==='bottom'&&i.sub==='jeans'],['trousers','<em>Trousers</em>',i=>i.cat==='bottom'&&i.sub!=='jeans'],['shoes','<em>Shoes</em>',i=>i.cat==='shoes'],['acc','<em>Accessories</em>',i=>i.cat!=='outer'&&i.cat!=='top'&&i.cat!=='bottom'&&i.cat!=='shoes']];
 let CUR=[],HIDDEN=0;
 function fltFn(){const f=S.flt;return x=>(f.occ==='all'||x.occ===f.occ)&&(f.story==='all'||x.A.c.hm===f.story)&&(f.col==='all'||its_(x.o).some(i=>cname(prim(i)).replace(/^(dark|light) /,'')===f.col))&&
  (f.cat==='all'||(f.cat==='jacket'?!!x.o.outer:f.cat==='nojacket'?!x.o.outer:its_(x.o).some(i=>i.sub===f.cat)))&&(!f.piece||its_(x.o).some(i=>i.id===f.piece))}
-const TIERS=[{n:24,minQ:82},{n:48,minQ:74},{n:96,minQ:66}];
+const TIERS=[{n:100000,minQ:0,all:true},{n:24,minQ:82}];
 function curated(){const pool=lookPool(),T=TIERS[S.flt.tier],filter=fltFn();
- const pick=curate(pool,{n:S.flt.piece?12:T.n,minQ:S.flt.piece?70:T.minQ,cap:S.flt.piece?{top:3,bottom:4,outer:4,shoes:6}:undefined,filter});
+ const pick=T.all?pool.filter(filter):curate(pool,{n:S.flt.piece?12:T.n,minQ:S.flt.piece?70:T.minQ,cap:S.flt.piece?{top:3,bottom:4,outer:4,shoes:6}:undefined,filter});
  HIDDEN=pool.filter(filter).length-pick.length;return pick}
 function newLooks(featured){if(!S.newIds.length)return[];const ids=new Set(S.newIds.filter(id=>byId(id)?.status==='ok')),sig=new Set(featured.map(x=>x.sig)),fid=new Set(featured.map(x=>x.id));
  return curate(lookPool(),{n:8,minQ:76,filter:x=>its_(x.o).some(i=>ids.has(i.id))&&!sig.has(x.sig)&&!fid.has(x.id),cap:{top:2,bottom:3,outer:3,shoes:4}})}
@@ -1608,10 +1634,11 @@ function labelOf(o){const its=its_(o).filter(i=>i.cat!=='acc');return its.slice(
 const sidOf=o=>'look_'+KEYS.map(k=>o[k]?.id||'0').join('_');
 function lookNode(x,isl){const o=x.o,sv=S.saved.find(s=>s.id===(x.sid||sidOf(o)));
  const el=h('div',{class:'node look',data:{id:x.id},tabindex:'0','aria-label':`${x.q} quality, ${STORY[x.A.c.hm]}: ${its_(o).map(i=>i.name).join(', ')}`,style:animVars(hashS(x.id))},
-  h('div',{class:'art'},figureBox(o),h('i',{class:'sheen'})),sv?h('span',{class:'fav'},sv.fav?'♥':'♡'):null,x.similar?.length?h('span',{class:'dup',title:x.similar.length+' near-identical combinations hidden'},'+'+x.similar.length+' similar'):null,
+  h('div',{class:'art'},h('i',{class:'sheen'})),sv?h('span',{class:'fav'},sv.fav?'♥':'♡'):null,x.similar?.length?h('span',{class:'dup',title:x.similar.length+' near-identical combinations hidden'},'+'+x.similar.length+' similar'):null,
   h('div',{class:'cap'},h('div',{style:{minWidth:0}},h('b',{},labelOf(o)),h('small',{},STORY[x.A.c.hm]+(o.shoes?'':' · shoes to add'))),h('span',{class:'num'},x.q)));
  el.addEventListener('keydown',e=>{if(e.key==='Enter')openPop(NODES.get(x.id))});
- return{id:x.id,kind:'look',x,o,el,w:LOOK_W,h:LOOK_H,isl,label:labelOf(o)}}
+ const build=()=>{const a=el.querySelector('.art');if(a&&!a.dataset.b){a.dataset.b=1;a.prepend(figureBox(o))}};
+ return{id:x.id,kind:'look',x,o,el,build,w:LOOK_W,h:LOOK_H,isl,label:labelOf(o)}}
 function pieceNode(it){const el=h('div',{class:'node piece'+(it.status!=='ok'?' dim':''),data:{id:'p:'+it.id},tabindex:'0','aria-label':it.name,style:animVars(hashS(it.id))},
   h('div',{class:'art'},thumbImg(it),h('i',{class:'sheen'})),h('div',{class:'cap'},h('div',{style:{minWidth:0}},h('b',{},it.name),h('small',{},it.status!=='ok'?STATUS[it.status]:subName(it))),h('div',{class:'sw'},...it.colors.map(c=>h('i',{style:{background:c}})))));
  el.addEventListener('keydown',e=>{if(e.key==='Enter')openPop(NODES.get('p:'+it.id))});
@@ -1625,21 +1652,22 @@ function buildCanvas(){closePop();world.replaceChildren();NODES.clear();ISL=[];
  const savedLooks=S.saved.map(s=>{const o={};for(const k of KEYS)o[k]=s.o[k]?byId(s.o[k]):null;if(!o.top||!o.bottom)return null;const A=appraise(o);return{o,A,q:A.q,id:'s:'+s.id,sid:s.id,sig:sigOf(o),occ:occOf(o),similar:[]}}).filter(Boolean);
  // pieces island (left), then the stories in a flowing grid
  let X=0,Y=0,rowH=0;const MAXW=2900;
- const place=(title,sub,nodes,cols,cw,ch,key)=>{const g=islandGrid(nodes,cols,cw,ch),w=cols*cw-GAP+80,hh=Math.ceil(nodes.length/cols)*ch-GAP+80;
-  if(X>0&&X+w>MAXW){X=0;Y+=rowH+220;rowH=0}
+ const place=(title,sub,nodes,cols,cw,ch,key,row)=>{const g=islandGrid(nodes,cols,cw,ch),w=cols*cw-GAP+80,hh=Math.ceil(nodes.length/cols)*ch-GAP+80;
+  if(!row&&X>0&&X+w>MAXW){X=0;Y+=rowH+220;rowH=0}
   const isl={key,x:X,y:Y,w,h:hh};ISL.push(isl);world.append(h('div',{class:'isl',style:{left:X+'px',top:Y+'px',width:w+'px',height:hh+'px'}},(()=>{const t=h('h3');t.innerHTML=title;return t})(),h('p',{},sub)));
   for(const{n,cx,cy}of g){n.dx=X+40+cx;n.dy=Y+40+cy;const p=S.pos[n.id];n.x=p?p[0]:n.dx;n.y=p?p[1]:n.dy;n.el.style.left=n.x+'px';n.el.style.top=n.y+'px';n.el.style.width=n.w+'px';n.el.style.height=n.h+'px';world.append(n.el);NODES.set(n.id,n)}
   X+=w+200;rowH=Math.max(rowH,hh)};
  const pcs=[...st.items].sort((a,b)=>KEYS.indexOf(a.cat)-KEYS.indexOf(b.cat));
- place('Your <em>pieces</em>',`${st.items.length} pieces · drag one onto the studio`,pcs.map(pieceNode),5,PC_W+GAP,PC_H+GAP,'pieces');
- if(savedLooks.length)place('Saved <em>looks</em>',`${savedLooks.length} saved · ${S.saved.filter(s=>s.fav).length} favourites`,savedLooks.map(x=>lookNode(x,'saved')),Math.min(4,Math.ceil(Math.sqrt(savedLooks.length*1.4))),LOOK_W+GAP,LOOK_H+GAP,'saved');
- for(const gp of groups){const cols=Math.max(2,Math.min(6,Math.ceil(Math.sqrt(gp.items.length*1.6))));place(gp.title,gp.sub,gp.items.map(x=>lookNode(x,gp.key)),cols,LOOK_W+GAP,LOOK_H+GAP,gp.key)}
+PCAT.forEach(([key,title,test])=>{const L=pcs.filter(test);if(!L.length)return;X=0;place(title,`${L.length} piece${L.length===1?'':'s'}`,L.map(pieceNode),5,PC_W+GAP,PC_H+GAP,'pieces');Y+=rowH+160;rowH=0});
+ if(savedLooks.length){X=0;place('Saved <em>looks</em>',`${savedLooks.length} saved · ${S.saved.filter(s=>s.fav).length} favourites`,savedLooks.map(x=>lookNode(x,'saved')),Math.min(4,Math.ceil(Math.sqrt(savedLooks.length*1.4))),LOOK_W+GAP,LOOK_H+GAP,'saved');Y+=rowH+160;rowH=0}
+ X=5*(PC_W+GAP)-GAP+80+260;Y=0;rowH=0;
+ for(const gp of groups){const n=gp.items.length,cols=Math.max(1,Math.min(6,Math.ceil(Math.sqrt(n*.6))));place(gp.title,`${n} look${n===1?'':'s'} · `+gp.sub,gp.items.map(x=>lookNode(x,gp.key)),cols,LOOK_W+GAP,LOOK_H+GAP,gp.key,true)}
  if(!CUR.length&&!NEW.length){const t=h('div',{class:'isl',style:{left:X+'px',top:Y+'px',width:'640px',height:'200px'}},h('h3',{},'No looks pass'),h('p',{},'No combination meets the quality bar with these filters. Widen a filter or ask for more looks.'));world.append(t);ISL.push({x:X,y:Y,w:640,h:200})}
  WB={x0:Math.min(...ISL.map(i=>i.x))-60,y0:Math.min(...ISL.map(i=>i.y))-160,x1:Math.max(...ISL.map(i=>i.x+i.w))+60,y1:Math.max(...ISL.map(i=>i.y+i.h))+60};
- for(const n of NODES.values()){n.live=undefined}renderFilters();markInStudio();applyView()}
-function fitStart(anim){const L=ISL.filter(i=>i.key!=='pieces'&&i.key!=='saved').slice(0,2);if(!L.length){fitRect(WB,50,anim);return}const P=ISL.find(i=>i.key==='new')||L[0];
- const r=cv.getBoundingClientRect(),z=Math.min(.62,Math.max(.32,(r.height-120)/(P.h+200)));const top=innerWidth>960?250:260;
- const T={z,x:40-(P.x-30)*z,y:top-(P.y-0)*z};if(!anim||reduce){Object.assign(V,T);applyView();return}fitRect({x0:P.x-30,y0:P.y-150,x1:P.x+P.w+30,y1:P.y+P.h},40,true)}
+ for(const n of NODES.values()){n.live=undefined;n.inDom=true}renderFilters();markInStudio();applyView()}
+function fitStart(anim){if(!ISL.length){fitRect(WB,50,anim);return}const r=cv.getBoundingClientRect();
+ const z=Math.min(.6,Math.max(.34,(r.height-150)/(2*(LOOK_H+GAP)+260)));const x0=(ISL.find(i=>i.key!=='pieces'&&i.key!=='saved')?.x||0)-30;
+ Object.assign(V,{z,x:30-x0*z,y:(innerWidth>960?250:250)});applyView()}
 function markInStudio(){const ids=new Set(Object.values(S.craft).filter(c=>c&&c.id).map(c=>c.id));for(const n of NODES.values())if(n.kind==='piece')n.el.classList.toggle('sel',ids.has(n.it.id))}
 function renderFilters(){const f=S.flt,pool=lookPool();
  const sel=(lab,key,opts)=>{const s=h('select',{class:'sel','aria-label':lab},...Object.entries(opts).map(([k,v])=>h('option',{value:k,selected:f[key]===k},v)));s.addEventListener('change',()=>{f[key]=s.value;f.tier=0;buildCanvas();fitRect(WB,60,true)});return s};
@@ -1649,9 +1677,8 @@ function renderFilters(){const f=S.flt,pool=lookPool();
  $('#filters').replaceChildren(...[sel('Occasion','occ',{all:'Any occasion',casual:'Casual',out:'Going out',work:'Work',formal:'Formal'}),sel('Colour story','story',{all:'Any colour story',...STORY}),sel('Colour','col',{all:'Any colour',...cols}),
   sel('Category','cat',{all:'Any pieces',jacket:'With a jacket',nojacket:'No jacket',...subs}),
   f.piece?h('button',{class:'btn sm',type:'button',onclick:()=>{f.piece=null;buildCanvas();fitRect(WB,60,true)}},'With: '+(byId(f.piece)?.name||'piece')+' ✕'):null,
-  h('span',{class:'count'},`${nShown} curated look${nShown===1?'':'s'}${HIDDEN>0?` · ${HIDDEN} hidden`:''}`),
-  HIDDEN>0&&S.flt.tier<TIERS.length-1&&!f.piece?h('button',{class:'btn sm',type:'button',title:`Next tier: score ${TIERS[S.flt.tier+1].minQ}+`,onclick:()=>{f.tier++;buildCanvas();fitRect(WB,60,true)}},'Show more'):null,
-  S.flt.tier>0?h('button',{class:'btn sm',type:'button',onclick:()=>{f.tier=0;buildCanvas();fitRect(WB,60,true)}},'Best only'):null].filter(Boolean))}
+  h('span',{class:'count'},TIERS[S.flt.tier].all?`${nShown} matching look${nShown===1?'':'s'} · every combination that works`:`${nShown} best look${nShown===1?'':'s'}${HIDDEN>0?` · ${HIDDEN} more`:''}`),
+  !f.piece?h('button',{class:'btn sm',type:'button',onclick:()=>{f.tier=f.tier?0:1;buildCanvas();fitStart(true)}},f.tier?'Show all':'Best only'):null].filter(Boolean))}
 
 /* popover for a card */
 let popEl=null;function closePop(){if(popEl){popEl.remove();popEl=null}}
@@ -1688,9 +1715,9 @@ let railTab='pieces';
 document.querySelectorAll('#ctabs button').forEach(b=>b.addEventListener('click',()=>renderRail(b.dataset.t)));
 function miniFig(o,id){return h('div',{class:'mini'},figureBox(o))}
 function renderRail(t){if(t)railTab=t;document.querySelectorAll('#ctabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.t===railTab)));const B=$('#rbody');
- if(railTab==='pieces'){const sec=[];for(const k of KEYS){const L=st.items.filter(i=>i.cat===k);const label={outer:'Jackets',top:'Tops',bottom:'Trousers',shoes:'Shoes',acc:'Accessories'}[k];
+ if(railTab==='pieces'){const sec=[];for(const[pk,ttl,test]of PCAT){const L=st.items.filter(test);const k=pk==='shoes'?'shoes':pk==='acc'?'acc':null;if(!L.length&&!k)continue;const label=ttl.replace(/<[^>]+>/g,'').replace('&amp;','&');
    sec.push(h('div',{class:'rsec'},h('span',{},label),h('span',{},String(L.length))),h('div',{class:'pgrid'},...L.map(it=>{const el=h('div',{class:'ptile'+(it.status!=='ok'?' off':''),title:it.name+' · drag onto the studio',tabindex:'0','aria-label':it.name},thumbImg(it),it.status!=='ok'?h('span',{class:'st'},STATUS[it.status]):null,S.newIds.includes(it.id)?h('span',{class:'in',title:'New'}):null);railDrag(el,it);el.addEventListener('keydown',e=>{if(e.key==='Enter')openDrawer(it)});return el}),
-    (k==='shoes'||k==='acc'||!L.length)?h('button',{class:'ptile add',type:'button',onclick:()=>openAdd(k)},h('span',{},h('b',{},'+'),k==='shoes'?'Photograph shoes':'Add')):null))}
+    k?h('button',{class:'ptile add',type:'button',onclick:()=>openAdd(k)},h('span',{},h('b',{},'+'),k==='shoes'?'Photograph shoes':'Add')):null))}
   B.replaceChildren(...sec)}
  else if(railTab==='saved'){const L=[...S.saved].sort((a,b)=>(b.fav-a.fav)||(b.at-a.at));
   if(!L.length){B.replaceChildren(h('div',{class:'empty'},'No saved looks yet. Save one from the studio or from any card on the canvas.'));return}
@@ -1838,7 +1865,7 @@ function todayPick(){rnd=seeded(hashS(todayKey())>>>1||1);const r=completeAround
  for(const k of KEYS)S.craft[k]=pick.o[k]?{id:pick.o[k].id,by:'ai'}:null;S.title='Today’s look'}
 (async()=>{const dt=new Date();$('#date').textContent=dt.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});$('#sdate').textContent=dt.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
  const c=local.load();if(c){st.over=c.over||{};st.added=c.added||[];st.history=c.history||[];st.occ=c.occ||st.occ}
- const c2=load2();if(c2){S.saved=c2.saved||[];S.week=c2.week||null;S.pos=c2.pos||{};S.newIds=c2.newIds||[];if(c2.occ)st.occ=c2.occ;if(c2.wx)st.wx=c2.wx;if(c2.day===todayKey()&&c2.craft)S.craft=c2.craft}
+ const c2=load2();if(c2){S.saved=c2.saved||[];S.week=c2.week||null;S.pos=c2.pos||{};S.newIds=c2.newIds||[];if(c2.occ)st.occ=c2.occ;if(WX[c2.wx])st.wx=c2.wx;if(c2.day===todayKey()&&c2.craft)S.craft=c2.craft}
  try{st.base=await (await fetch('items.json')).json()}catch{$('#boot').innerHTML='<b>Could not open the wardrobe.</b>';return}
  st.base=st.base.map(({cut,anchor,...b})=>b);merge();
  if(!c2||c2.day!==todayKey()||!c2.craft)todayPick();
@@ -1872,7 +1899,7 @@ function persistWeek(){save2();if(db&&S.week)db.doc('plan/week').set(S.week).cat
 /* plan 7 days: best looks for each day's occasion and weather, no top twice, trousers rarely, nothing worn in the last 3 days,
    never the same piece two days running, a different colour story from the day before; locked days are kept */
 function planWeek(only){const dates=weekDates(),old=new Map(((S.week&&S.week.days)||[]).map(d=>[d.date,d]));
- const days=dates.map(date=>{const o=old.get(date);return o?{...o}:{date,occ:st.occ,wx:st.wx,ids:null,lock:false}});
+ const days=dates.map(date=>{const o=old.get(date);return o?{...o,wx:WX[o.wx]?o.wx:st.wx}:{date,occ:st.occ,wx:st.wx,ids:null,lock:false}});
  const since=dkey(new Date(Date.now()-3*864e5)),recent=new Set(st.history.filter(e=>e.date>=since).flatMap(e=>e.items||[]));
  const used={},bump=d=>{if(d.ids)for(const k of['top','bottom','outer'])if(d.ids[k])used[d.ids[k]]=(used[d.ids[k]]||0)+1};
  for(const d of days)if((d.lock||(only&&d.date!==only))&&d.ids&&!dayBlocked(d))bump(d);
@@ -2022,22 +2049,22 @@ function slotFit(sp,it){if(!it)return 0;const sub=sp.subs.includes(it.sub)?1:.35
  const pat=sp.pat?(sp.pat.includes(it.pattern)?1:.45):1,kw=sp.kw?(sp.kw.test(it.name)?1:.75):1;
  return Math.max(0,Math.min(1,(.75*col+.25*pat)*(sub<1?.62:1)*kw))}
 let _ideaRes=null,_ideaKey='';
-function ideaLooks(){const key=st.items.map(i=>i.id+i.status).join(',');if(_ideaRes&&_ideaKey===key)return _ideaRes;
+function ideaLooks(){const key=st.wx+st.items.map(i=>i.id+i.status+i.warmth).join(',');if(_ideaRes&&_ideaKey===key)return _ideaRes;
  const top4=(k,sp)=>avail(k).map(it=>({it,s:slotFit(sp,it)})).sort((a,b)=>b.s-a.s).slice(0,4);const used=new Set(),res=[];
  for(const R of IDEAS){const T=top4('top',R.top),Bm=top4('bottom',R.bottom);
-  const O=R.outer?[...top4('outer',R.outer),...(R.outer.opt?[{it:null,s:.85}]:[])]:[{it:null,s:1}];
+  const O=R.outer?[...top4('outer',R.outer),...(R.outer.opt?[{it:null,s:.85}]:st.wx==='hot'?[{it:null,s:.6}]:[])]:[{it:null,s:1},...(st.wx==='cold'?avail('outer').map(it=>({it,s:.8})):[])];
   const cand=[];for(const t of T)for(const b of Bm)for(const o of O){
    const w=R.outer?(R.outer.opt?[.38,.42,.2]:[.33,.34,.33]):[.5,.5,0];const sim=w[0]*t.s+w[1]*b.s+w[2]*o.s;
-   const look={top:t.it,bottom:b.it,outer:o.it};const A=appraise(look);cand.push({look,sim,q:A.qc,f:.82*sim+.18*A.qc/100,ss:{top:t.s,bottom:b.s,outer:o.s},hm:A.c.hm})}
+   const look={top:t.it,bottom:b.it,outer:o.it};if(!wearable(look,st.wx)||!silOK(look))continue;const A=appraise(look);cand.push({look,sim,q:A.qc,f:.82*sim+.18*A.qc/100,ss:{top:t.s,bottom:b.s,outer:o.s},hm:A.c.hm})}
   cand.sort((a,b)=>b.f-a.f);const sig=c=>[c.look.outer?.id,c.look.top?.id,c.look.bottom?.id].join();
   const best=cand.find(c=>!used.has(sig(c)))||cand[0];if(!best)continue;used.add(sig(best));
-  const [nm,sub,hex]=R.shoe;best.shoe={id:'__idea_'+sub+hex.slice(1),cat:'shoes',sub,colors:[hex],name:nm,suggested:true,status:'ok'};res.push({R,...best})}
+  let [nm,sub,hex]=R.shoe;if(st.wx==='hot'&&sub==='boots')[nm,sub,hex]=['White leather sneakers','sneakers','#efefeb'];best.shoe={id:'__idea_'+sub+hex.slice(1),cat:'shoes',sub,colors:[hex],name:nm,suggested:true,status:'ok'};res.push({R,...best})}
  res.sort((a,b)=>b.sim-a.sim);_ideaKey=key;_ideaRes=res;return res}
 const closeWord=p=>p>=90?'Almost identical':p>=80?'Very close':p>=70?'Close':'Loosely inspired';
 function renderIdeas(B){const L=ideaLooks();
  const card=x=>{const R=x.R,p=Math.round(x.sim*100),o={...x.look,shoes:null};
-  const line=(k,lab)=>{const sp=R[k];if(!sp)return x.look.outer&&k==='outer'?null:null;const it=x.look[k],s=x.ss[k];
-   if(!it)return h('li',{class:'iln opt'},h('i',{},'–'),h('span',{},h('b',{},sp.want),h('small',{},'Left out, as the formula allows')));
+  const line=(k,lab)=>{const sp=R[k];if(!sp){const it=x.look[k];return it?h('li',{class:'iln near',title:'Added for winter'},h('i',{},'+'),h('span',{},h('b',{},it.name),h('small',{},'Added for winter warmth'))):null}const it=x.look[k],s=x.ss[k];
+   if(!it)return h('li',{class:'iln opt'},h('i',{},'–'),h('span',{},h('b',{},sp.want),h('small',{},sp.opt?'Left out, as the formula allows':'Left out for summer')));
    const st2=s>=.85?['ok','✓','Match']:s>=.65?['near','≈','Close stand-in']:['far','≠','Different'];
    return h('li',{class:'iln '+st2[0],title:st2[2]},h('i',{},st2[1]),h('span',{},h('b',{},it.name),h('small',{},(s>=.85?'':'Formula: ')+(s>=.85?sp.want:sp.want.toLowerCase()))))};
   const lines=[line('outer'),line('top'),line('bottom'),h('li',{class:'iln shoe'},h('i',{},'+'),h('span',{},h('b',{},x.shoe.name),h('small',{},'Not in your wardrobe yet: shown as a suggestion')))].filter(Boolean);
@@ -2048,7 +2075,7 @@ function renderIdeas(B){const L=ideaLooks();
    h('div',{class:'row iact'},h('button',{class:'btn sm primary',type:'button',onclick:()=>{putLook(o,R.name);toast('“'+R.name+'” is in the studio. Swap any piece, the rest stays.')}},'Open in studio'),
     h('button',{class:'btn sm',type:'button',onclick:()=>{saveLook(o);toast('Saved “'+R.name+'”.')}},'Save look')))};
  B.replaceChildren(h('div',{class:'whead'},h('div',{},h('b',{},'Pinterest-style looks from your wardrobe'),
-   h('small',{},'Fifteen popular outfit formulas, based on Pinterest’s 2026 men’s trends (workwear, field jackets, a pop of pink) and widely pinned classics. Each one is rebuilt from the pieces you own, closest first.'))),
+   h('small',{},'Fifteen popular outfit formulas, based on Pinterest’s 2026 men’s trends (workwear, field jackets, a pop of pink) and widely pinned classics. Each one is rebuilt from the pieces you own, closest first, and only with outfits you can wear in '+(st.wx==='cold'?'winter':'summer')+'.'))),
   ...L.map(card))}
 </script>
 </body></html>
